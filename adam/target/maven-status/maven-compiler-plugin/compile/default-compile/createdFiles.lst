@@ -2,7 +2,10 @@ com/adam/PrimaryController.class
 com/adam/SecondaryController.class
 com/adam/App.class
 com/adam/HyOS.class
+com/adam/HyOS$Language.class
+com/adam/HyOS$2.class
 module-info.class
+com/adam/HyOS$3.class
 com/adam/HyOS$1.class
 com/adam/HyOS$HyWindow.class
 com/adam/HyOS$Theme.class
