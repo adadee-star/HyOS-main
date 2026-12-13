@@ -28,6 +28,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
 public class HyOS extends Application {
 
@@ -48,6 +50,26 @@ public class HyOS extends Application {
             List.of("kernel.sys", "config.cfg", "media_cache.tmp", "readme.txt"));
 
     private final Set<String> installedApps = new HashSet<>();
+
+    public enum Language {
+        ENGLISH("English"),
+        SPANISH("Español"),
+        FRENCH("Francais"),
+        GERMAN("Deutsch");
+
+        public final String label;
+
+        Language(String label) {
+            this.label = label;
+        }
+    }
+
+    private Language currentLanguage = Language.ENGLISH;
+    private double textScale = 1.0;
+    private boolean highContrast = false;
+    private boolean reducedMotion = false;
+
+    private final Map<Language, Map<String, String>> translations = createTranslations();
 
     // Stores actual text content for .txt files saved by the user
     private final java.util.Map<String, String> virtualDiskContents = new java.util.HashMap<>();
@@ -72,6 +94,120 @@ public class HyOS extends Application {
     }
 
     private Theme currentTheme = Theme.DARK;
+
+    private Map<Language, Map<String, String>> createTranslations() {
+        Map<Language, Map<String, String>> result = new HashMap<>();
+
+        Map<String, String> en = new HashMap<>();
+        en.put("Start", "Start");
+        en.put("Terminal", "Terminal");
+        en.put("Browser", "Browser");
+        en.put("Files", "Files");
+        en.put("Media", "Media");
+        en.put("Paint", "Paint");
+        en.put("Store", "Store");
+        en.put("Lock Screen", "Lock Screen");
+        en.put("Shutdown", "Shutdown");
+        en.put("Settings", "Settings");
+        en.put("hyOS Settings", "hyOS Settings");
+        en.put("Settings help", "Install apps from the Store. Use Lock Screen or Shutdown from Start.");
+        en.put("Accessibility", "Accessibility");
+        en.put("Text size", "Text size");
+        en.put("High contrast", "High contrast");
+        en.put("Reduce motion", "Reduce motion");
+        en.put("Language", "Language");
+        en.put("LOG IN", "LOG IN");
+        en.put("Password", "Password (admin)");
+
+        Map<String, String> es = new HashMap<>();
+        es.put("Start", "Inicio");
+        es.put("Terminal", "Terminal");
+        es.put("Browser", "Navegador");
+        es.put("Files", "Archivos");
+        es.put("Media", "Multimedia");
+        es.put("Paint", "Pintura");
+        es.put("Store", "Tienda");
+        es.put("Lock Screen", "Bloquear pantalla");
+        es.put("Shutdown", "Apagar");
+        es.put("Settings", "Configuracion");
+        es.put("hyOS Settings", "Configuracion de hyOS");
+        es.put("Settings help", "Instala aplicaciones desde la Tienda. Usa Bloquear pantalla o Apagar desde Inicio.");
+        es.put("Accessibility", "Accesibilidad");
+        es.put("Text size", "Tamano del texto");
+        es.put("High contrast", "Alto contraste");
+        es.put("Reduce motion", "Reducir movimiento");
+        es.put("Language", "Idioma");
+        es.put("LOG IN", "INICIAR SESION");
+        es.put("Password", "Contraseña (admin)");
+
+        Map<String, String> fr = new HashMap<>();
+        fr.put("Start", "Demarrer");
+        fr.put("Terminal", "Terminal");
+        fr.put("Browser", "Navigateur");
+        fr.put("Files", "Fichiers");
+        fr.put("Media", "Multimedia");
+        fr.put("Paint", "Dessiner");
+        fr.put("Store", "Magasin");
+        fr.put("Lock Screen", "Verrouiller");
+        fr.put("Shutdown", "Eteindre");
+        fr.put("Settings", "Parametres");
+        fr.put("hyOS Settings", "Parametres hyOS");
+        fr.put("Settings help", "Installez des applications depuis le Magasin. Utilisez Verrouiller ou Eteindre depuis Demarrer.");
+        fr.put("Accessibility", "Accessibilite");
+        fr.put("Text size", "Taille du texte");
+        fr.put("High contrast", "Contraste eleve");
+        fr.put("Reduce motion", "Reduire les animations");
+        fr.put("Language", "Langue");
+        fr.put("LOG IN", "CONNEXION");
+        fr.put("Password", "Mot de passe (admin)");
+
+        Map<String, String> de = new HashMap<>();
+        de.put("Start", "Start");
+        de.put("Terminal", "Terminal");
+        de.put("Browser", "Browser");
+        de.put("Files", "Dateien");
+        de.put("Media", "Medien");
+        de.put("Paint", "Malprogramm");
+        de.put("Store", "Store");
+        de.put("Lock Screen", "Bildschirm sperren");
+        de.put("Shutdown", "Herunterfahren");
+        de.put("Settings", "Einstellungen");
+        de.put("hyOS Settings", "hyOS-Einstellungen");
+        de.put("Settings help", "Installiere Apps im Store. Verwende Bildschirm sperren oder Herunterfahren im Startmenü.");
+        de.put("Accessibility", "Barrierefreiheit");
+        de.put("Text size", "Textgröße");
+        de.put("High contrast", "Hoher Kontrast");
+        de.put("Reduce motion", "Bewegung reduzieren");
+        de.put("Language", "Sprache");
+        de.put("LOG IN", "ANMELDEN");
+        de.put("Password", "Passwort (admin)");
+
+        result.put(Language.ENGLISH, en);
+        result.put(Language.SPANISH, es);
+        result.put(Language.FRENCH, fr);
+        result.put(Language.GERMAN, de);
+        return result;
+    }
+
+    private String tr(String key) {
+        Map<String, String> language = translations.get(currentLanguage);
+        return language != null && language.containsKey(key) ? language.get(key) : key;
+    }
+
+    private void applyAccessibility() {
+        String base = highContrast ? "#000000" : currentTheme.bg;
+        root.setStyle("-fx-background-color: " + base + "; -fx-font-size: " + (12 * textScale) + "px;");
+
+        if (highContrast) {
+            desktop.setStyle("-fx-background-color: #000000;");
+            dock.setStyle("-fx-background-color: #111111; -fx-background-radius: 20;"
+                    + "-fx-border-color: #ffffff; -fx-border-width: 2;");
+            systemClock.setStyle("-fx-text-fill: #ffff00; -fx-font-family: monospace;"
+                    + "-fx-font-weight: bold; -fx-font-size: " + (12 * textScale) + "px;");
+        } else {
+            applyTheme(currentTheme);
+        }
+    }
 
     // Apply the theme to the desktop + dock backgrounds
     private void applyTheme(Theme t) {
@@ -124,6 +260,7 @@ public class HyOS extends Application {
         root.getChildren().addAll(mainLayout, loginScreen);
 
         Scene scene = new Scene(root);
+        applyAccessibility();
         primaryStage.setScene(scene);
         primaryStage.setTitle(osName);
         primaryStage.setFullScreenExitHint("");
@@ -135,13 +272,13 @@ public class HyOS extends Application {
         dock.getChildren().clear();
         dock.getChildren().addAll(
                 createStartButton(),
-                createLauncher("🐚", "Terminal", () -> spawnWindow("Terminal", createTerminal())),
-                createLauncher("🌐", "Browser",
+                createLauncher("🐚", tr("Terminal"), () -> spawnWindow(tr("Terminal"), createTerminal())),
+                createLauncher("🌐", tr("Browser"),
                         () -> spawnWindow("Web Browser", createWebBrowser("https://www.google.com"))),
-                createLauncher("📂", "hyDisk", () -> spawnWindow("Files", createFileManager())),
-                createLauncher("🎬", "Media", () -> spawnWindow("hyMedia Player", createMediaPlayer())),
-                createLauncher("🎨", "Paint", () -> spawnWindow("hyPaint", createPaintApp())),
-                createLauncher("🛒", "Store", () -> spawnWindow("App Store", createAppStore())));
+                createLauncher("📂", tr("Files"), () -> spawnWindow(tr("Files"), createFileManager())),
+                createLauncher("🎬", tr("Media"), () -> spawnWindow(tr("Media"), createMediaPlayer())),
+                createLauncher("🎨", tr("Paint"), () -> spawnWindow(tr("Paint"), createPaintApp())),
+                createLauncher("🛒", tr("Store"), () -> spawnWindow(tr("Store"), createAppStore())));
         
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -224,7 +361,9 @@ public class HyOS extends Application {
         public HyWindow(String title, Node content) {
             this.setPrefSize(800, 600);
             this.setStyle("-fx-background-color: #1e293b; -fx-border-color: #334155; -fx-background-radius: 12;");
-            this.setEffect(new DropShadow(20, Color.BLACK));
+            if (!reducedMotion) {
+                this.setEffect(new DropShadow(20, Color.BLACK));
+            }
 
             HBox titleBar = new HBox(10);
             titleBar.setStyle(
@@ -948,10 +1087,10 @@ public class HyOS extends Application {
         loginScreen.setAlignment(Pos.CENTER);
         loginTitle = new Label("hyOS APEX");
         loginPassword = new PasswordField();
-        loginButton = new Button("LOG IN");
+        loginButton = new Button(tr("LOG IN"));
 
         loginPassword.setMaxWidth(220);
-        loginPassword.setPromptText("Password (admin)");
+        loginPassword.setPromptText(tr("Password"));
         loginButton.setOnAction(e -> {
             if (loginPassword.getText().equals("admin")) {
                 loginScreen.setVisible(false);
@@ -1016,7 +1155,7 @@ public class HyOS extends Application {
     }
 
     private Button createStartButton() {
-        Button start = new Button("Start");
+        Button start = new Button(tr("Start"));
         start.setPrefWidth(70);
         start.setPrefHeight(38);
         start.setStyle("-fx-font-size: 13; -fx-background-color: rgba(255,255,255,0.08); -fx-cursor: hand; -fx-text-fill: white; -fx-border-color: white; -fx-border-radius: 10; -fx-background-radius: 10; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
@@ -1033,9 +1172,9 @@ public class HyOS extends Application {
 
     private void showStartMenu(Node owner) {
         ContextMenu menu = new ContextMenu();
-        MenuItem lockItem = new MenuItem("Lock Screen");
-        MenuItem shutdownItem = new MenuItem("Shutdown");
-        MenuItem settingsItem = new MenuItem("Settings");
+        MenuItem lockItem = new MenuItem(tr("Lock Screen"));
+        MenuItem shutdownItem = new MenuItem(tr("Shutdown"));
+        MenuItem settingsItem = new MenuItem(tr("Settings"));
 
         lockItem.setOnAction(e -> lockScreen());
         shutdownItem.setOnAction(e -> Platform.exit());
@@ -1059,18 +1198,95 @@ public class HyOS extends Application {
         settings.setPadding(new Insets(20));
         settings.setStyle("-fx-background-color: " + currentTheme.surface + ";");
 
-        Label title = new Label("hyOS Settings");
+        Label title = new Label(tr("hyOS Settings"));
         title.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 18; -fx-font-weight: bold;");
 
-        Label help = new Label("Install apps from the Store. Use Lock Screen or Shutdown from Start.");
+        Label help = new Label(tr("Settings help"));
         help.setWrapText(true);
         help.setStyle("-fx-text-fill: " + currentTheme.text + "; -fx-font-size: 13;");
 
-        Button lockBtn = new Button("Lock Screen");
+        Label accessibilityTitle = new Label(tr("Accessibility"));
+        accessibilityTitle.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 15; -fx-font-weight: bold;");
+
+        Label textSizeLabel = new Label(tr("Text size"));
+        textSizeLabel.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        Slider textSize = new Slider(1.0, 1.75, textScale);
+        textSize.setBlockIncrement(0.25);
+        textSize.setMajorTickUnit(0.25);
+        textSize.setSnapToTicks(true);
+        textSize.setShowTickLabels(false);
+        textSize.valueProperty().addListener((obs, oldValue, value) -> {
+            textScale = value.doubleValue();
+            applyAccessibility();
+        });
+
+        CheckBox highContrastBox = new CheckBox(tr("High contrast"));
+        highContrastBox.setSelected(highContrast);
+        highContrastBox.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        highContrastBox.selectedProperty().addListener((obs, oldValue, selected) -> {
+            highContrast = selected;
+            applyAccessibility();
+        });
+
+        CheckBox reducedMotionBox = new CheckBox(tr("Reduce motion"));
+        reducedMotionBox.setSelected(reducedMotion);
+        reducedMotionBox.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        reducedMotionBox.selectedProperty().addListener((obs, oldValue, selected) -> {
+            reducedMotion = selected;
+        });
+
+        Button lockBtn = new Button(tr("Lock Screen"));
         lockBtn.setStyle("-fx-background-color: #334155; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 10 14;");
         lockBtn.setOnAction(e -> lockScreen());
 
-        settings.getChildren().addAll(title, help, lockBtn);
+        Label languageLabel = new Label(tr("Language"));
+        languageLabel.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        ComboBox<Language> languageBox = new ComboBox<>();
+        languageBox.getItems().addAll(Language.values());
+        languageBox.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(Language item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.label);
+            }
+        });
+        languageBox.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(Language item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : item.label);
+            }
+        });
+        languageBox.setValue(currentLanguage);
+        languageBox.valueProperty().addListener((obs, oldValue, language) -> {
+            if (language != null) {
+                currentLanguage = language;
+                title.setText(tr("hyOS Settings"));
+                help.setText(tr("Settings help"));
+                accessibilityTitle.setText(tr("Accessibility"));
+                textSizeLabel.setText(tr("Text size"));
+                highContrastBox.setText(tr("High contrast"));
+                reducedMotionBox.setText(tr("Reduce motion"));
+                languageLabel.setText(tr("Language"));
+                lockBtn.setText(tr("Lock Screen"));
+                refreshLauncher();
+                if (loginTitle != null) {
+                    loginButton.setText(tr("LOG IN"));
+                    loginPassword.setPromptText(tr("Password"));
+                }
+            }
+        });
+
+        HBox textSizeRow = new HBox(10, textSizeLabel, textSize);
+        textSizeRow.setAlignment(Pos.CENTER_LEFT);
+        HBox languageRow = new HBox(10, languageLabel, languageBox);
+        languageRow.setAlignment(Pos.CENTER_LEFT);
+
+        settings.getChildren().addAll(
+                title, help,
+                new Separator(),
+                accessibilityTitle, textSizeRow, highContrastBox, reducedMotionBox, languageRow,
+                lockBtn);
         return settings;
     }
 
