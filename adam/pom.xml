@@ -6,25 +6,26 @@
     <version>1.0-SNAPSHOT</version>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>25</maven.compiler.release>
-        <maven.compiler.source>25</maven.compiler.source>
-        <maven.compiler.target>25</maven.compiler.target>
+        <maven.compiler.release>17</maven.compiler.release>
+        <maven.compiler.source>17</maven.compiler.source>
+        <maven.compiler.target>17</maven.compiler.target>
+        <javafx.version>21.0.2</javafx.version>
     </properties>
     <dependencies>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
-            <version>25</version>
+            <version>${javafx.version}</version>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-fxml</artifactId>
-            <version>25</version>
+            <version>${javafx.version}</version>
         </dependency>
         <dependency>
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-web</artifactId>
-            <version>25</version>
+            <version>${javafx.version}</version>
         </dependency>
     </dependencies>
     <build>
@@ -34,7 +35,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.11.0</version>
                 <configuration>
-                    <release>25</release>
+                    <release>17</release>
                 </configuration>
             </plugin>
             <plugin>
@@ -43,14 +44,32 @@
                 <version>0.0.8</version>
                 <executions>
                     <execution>
-                        <!-- Default configuration for running -->
-                        <!-- Usage: mvn clean javafx:run -->
                         <id>default-cli</id>
                         <configuration>
-                            <mainClass>com.adam.HyOS.HyOS</mainClass>
+                            <mainClass>com.adam.HyOS</mainClass>
                         </configuration>
                     </execution>
                 </executions>
+            </plugin>
+            <plugin>
+                <groupId>com.gluonhq</groupId>
+                <artifactId>gluonfx-maven-plugin</artifactId>
+                <version>1.0.23</version>
+                <configuration>
+                    <target>android</target>
+                    <mainClass>com.adam.HyOS</mainClass>
+                    <nativeImageArgs>
+                        <arg>-J-XX:-UseContainerSupport</arg>
+                    </nativeImageArgs>
+                    <reflectionList>
+                        <list>com.adam.PrimaryController</list>
+                        <list>com.adam.SecondaryController</list>
+                    </reflectionList>
+                    <resourcesList>
+                        <list>com/adam/primary.fxml</list>
+                        <list>com/adam/secondary.fxml</list>
+                    </resourcesList>
+                </configuration>
             </plugin>
         </plugins>
     </build>

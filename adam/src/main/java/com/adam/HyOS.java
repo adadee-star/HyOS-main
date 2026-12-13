@@ -544,11 +544,11 @@ public class HyOS extends Application {
     private Node createAppStore() {
         VBox s = new VBox(15);
         s.setPadding(new Insets(20));
-        s.setStyle("-fx-background-color: #0f172a;");
+        s.setStyle("-fx-background-color: #3e78ff;");
         Label storeTitle = new Label("Software Store");
-        storeTitle.setStyle("-fx-text-fill: #38bdf8; -fx-font-size: 16; -fx-font-weight: bold;");
+        storeTitle.setStyle("-fx-text-fill: #000000; -fx-font-size: 12;");
         Label status = new Label();
-        status.setStyle("-fx-text-fill: #94a3b8; -fx-font-size: 12;");
+        status.setStyle("-fx-text-fill: #000000; -fx-font-size: 12;");
 
         Button b1 = createAppInstallButton("Install 🕹️ Snake", "Snake", () -> spawnSnake());
         Button b2 = createAppInstallButton("Install 📝 Notepad", "Notepad",
@@ -565,7 +565,7 @@ public class HyOS extends Application {
 
     private Button createAppInstallButton(String label, String appId, Runnable action) {
         Button btn = new Button(label);
-        btn.setStyle("-fx-text-fill: white; -fx-font-size: 14; -fx-padding: 10;");
+        btn.setStyle("-fx-text-fill: black; -fx-font-size: 12;");
         if (installedApps.contains(appId)) {
             btn.setText("✔ Installed");
             btn.setDisable(true);
@@ -630,6 +630,8 @@ public class HyOS extends Application {
         VBox stats = new VBox(10);
         stats.setPadding(new Insets(20));
         stats.getChildren().addAll(new Label("CPU Usage: 4%"), new Label("RAM: 850MB / 16GB"));
+        stats.getChildren().addAll(new Label("Disk: 120GB / 512GB"), new Label("Network: 12Mbps down, 3Mbps up"));
+        stats.getChildren().addAll(new Label("Temperature: 45°C"));
         return stats;
     }
 
