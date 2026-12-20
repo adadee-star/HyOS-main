@@ -40,6 +40,8 @@ public class HyOS extends Application {
     private static final String TRANSLATION_PROPERTY = "hyos.translation";
     private static final String STORE_APP_PROPERTY = "hyos.storeApp";
     private static final String STORE_STATUS_PROPERTY = "hyos.storeStatus";
+    private static final String DESKTOP_ICON_PROPERTY = "hyos.desktopIcon";
+    private static final String DESKTOP_ICON_OPTIONS_PROPERTY = "hyos.desktopIconOptions";
     private static final String TERMINAL_PROPERTY = "hyos.terminal";
     private static final String TERMINAL_BANNER_PROPERTY = "hyos.terminalBanner";
     private static final String SAVED_FILENAME_PROPERTY = "hyos.savedFilename";
@@ -64,6 +66,13 @@ public class HyOS extends Application {
             List.of("kernel.sys", "config.cfg", "media_cache.tmp", "readme.txt"));
 
     private final Set<String> installedApps = new HashSet<>();
+    private final Set<String> desktopIconApps = new HashSet<>(List.of("Terminal", "Browser", "Files"));
+    private String loginPasswordValue = "admin";
+
+    private static final List<String> BUILT_IN_DESKTOP_APPS = List.of(
+            "Terminal", "Browser", "Files", "Media", "Paint", "Store");
+    private static final List<String> STORE_APP_IDS = List.of(
+            "Snake", "Notepad", "hyStat", "Themes", "Password");
 
     public enum Language {
         ENGLISH("English"),
@@ -125,6 +134,8 @@ public class HyOS extends Application {
         en.put("Settings", "Settings");
         en.put("hyOS Settings", "hyOS Settings");
         en.put("Settings help", "Install apps from the Store. Use Lock Screen or Shutdown from Start.");
+        en.put("Desktop icons", "Desktop icons");
+        en.put("Desktop icons help", "Choose which apps appear on the desktop.");
         en.put("Accessibility", "Accessibility");
         en.put("Text size", "Text size");
         en.put("High contrast", "High contrast");
@@ -146,6 +157,8 @@ public class HyOS extends Application {
         es.put("Settings", "Configuracion");
         es.put("hyOS Settings", "Configuracion de hyOS");
         es.put("Settings help", "Instala aplicaciones desde la Tienda. Usa Bloquear pantalla o Apagar desde Inicio.");
+        es.put("Desktop icons", "Iconos del escritorio");
+        es.put("Desktop icons help", "Elige qué aplicaciones aparecen en el escritorio.");
         es.put("Accessibility", "Accesibilidad");
         es.put("Text size", "Tamano del texto");
         es.put("High contrast", "Alto contraste");
@@ -167,6 +180,8 @@ public class HyOS extends Application {
         fr.put("Settings", "Parametres");
         fr.put("hyOS Settings", "Parametres hyOS");
         fr.put("Settings help", "Installez des applications depuis le Magasin. Utilisez Verrouiller ou Eteindre depuis Demarrer.");
+        fr.put("Desktop icons", "Icônes du bureau");
+        fr.put("Desktop icons help", "Choisissez les applications affichées sur le bureau.");
         fr.put("Accessibility", "Accessibilite");
         fr.put("Text size", "Taille du texte");
         fr.put("High contrast", "Contraste eleve");
@@ -188,6 +203,8 @@ public class HyOS extends Application {
         de.put("Settings", "Einstellungen");
         de.put("hyOS Settings", "hyOS-Einstellungen");
         de.put("Settings help", "Installiere Apps im Store. Verwende Bildschirm sperren oder Herunterfahren im Startmenü.");
+        de.put("Desktop icons", "Desktop-Symbole");
+        de.put("Desktop icons help", "Wähle die Apps aus, die auf dem Desktop angezeigt werden.");
         de.put("Accessibility", "Barrierefreiheit");
         de.put("Text size", "Textgröße");
         de.put("High contrast", "Hoher Kontrast");
@@ -202,6 +219,26 @@ public class HyOS extends Application {
         addTranslation(en, es, fr, de, "Notepad app", "Notepad", "Bloc de notas", "Bloc-notes", "Editor");
         addTranslation(en, es, fr, de, "System Monitor app", "System Monitor", "Monitor del sistema", "Moniteur système", "Systemmonitor");
         addTranslation(en, es, fr, de, "Themes app", "Themes", "Temas", "Thèmes", "Designs");
+        addTranslation(en, es, fr, de, "Change Password app", "Change Password", "Cambiar contraseña",
+                "Changer le mot de passe", "Passwort ändern");
+        addTranslation(en, es, fr, de, "Current password", "Current password", "Contraseña actual",
+                "Mot de passe actuel", "Aktuelles Passwort");
+        addTranslation(en, es, fr, de, "New password", "New password", "Nueva contraseña",
+                "Nouveau mot de passe", "Neues Passwort");
+        addTranslation(en, es, fr, de, "Confirm new password", "Confirm new password", "Confirmar contraseña nueva",
+                "Confirmer le nouveau mot de passe", "Neues Passwort bestätigen");
+        addTranslation(en, es, fr, de, "Change password", "Change password", "Cambiar contraseña",
+                "Changer le mot de passe", "Passwort ändern");
+        addTranslation(en, es, fr, de, "Password changed.", "Password changed.", "Contraseña cambiada.",
+                "Mot de passe modifié.", "Passwort geändert.");
+        addTranslation(en, es, fr, de, "Current password is incorrect.", "Current password is incorrect.",
+                "La contraseña actual es incorrecta.", "Le mot de passe actuel est incorrect.",
+                "Das aktuelle Passwort ist falsch.");
+        addTranslation(en, es, fr, de, "Passwords do not match.", "Passwords do not match.",
+                "Las contraseñas no coinciden.", "Les mots de passe ne correspondent pas.",
+                "Die Passwörter stimmen nicht überein.");
+        addTranslation(en, es, fr, de, "Enter a new password.", "Enter a new password.", "Introduce una contraseña nueva.",
+                "Saisissez un nouveau mot de passe.", "Gib ein neues Passwort ein.");
         addTranslation(en, es, fr, de, "Installed", "Installed", "Instalado", "Installé", "Installiert");
         addTranslation(en, es, fr, de, "All apps installed. No more items to add.", "All apps installed. No more items to add.",
                 "Todas las aplicaciones están instaladas. No hay más elementos.", "Toutes les applications sont installées. Aucun autre élément à ajouter.",
@@ -426,6 +463,7 @@ public class HyOS extends Application {
 
         refreshLauncher();
         createLoginScreen();
+        updateDesktopIcons();
 
         VBox mainLayout = new VBox(desktop, dockScroll);
         VBox.setVgrow(desktop, Priority.ALWAYS);
@@ -463,6 +501,83 @@ public class HyOS extends Application {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         dock.getChildren().add(spacer);
         dock.getChildren().add(systemClock);
+        updateDesktopIcons();
+    }
+
+    private List<String> getDesktopAppChoices() {
+        List<String> appIds = new ArrayList<>(BUILT_IN_DESKTOP_APPS);
+        appIds.addAll(STORE_APP_IDS);
+        return appIds;
+    }
+
+    private void updateDesktopIcons() {
+        desktop.getChildren().removeIf(node -> Boolean.TRUE.equals(node.getProperties().get(DESKTOP_ICON_PROPERTY)));
+        List<Node> icons = new ArrayList<>();
+        int index = 0;
+        for (String appId : getDesktopAppChoices()) {
+            if (!desktopIconApps.contains(appId) || (STORE_APP_IDS.contains(appId) && !installedApps.contains(appId))) {
+                continue;
+            }
+
+            Button icon = new Button(getAppIcon(appId) + "\n" + getDesktopAppName(appId));
+            icon.setWrapText(true);
+            icon.setTooltip(new Tooltip(getDesktopAppName(appId)));
+            icon.setPrefSize(82, 78);
+            icon.setLayoutX(10 + (index / 5) * 90);
+            icon.setLayoutY(10 + (index % 5) * 88);
+            icon.setStyle("-fx-font-size: 15; -fx-text-fill: white; -fx-background-color: transparent;"
+                    + "-fx-cursor: hand; -fx-padding: 4; -fx-background-radius: 8;");
+            icon.getProperties().put(DESKTOP_ICON_PROPERTY, true);
+            icon.setOnAction(e -> launchDesktopApp(appId));
+            icons.add(icon);
+            index++;
+        }
+        desktop.getChildren().addAll(0, icons);
+    }
+
+    private String getDesktopAppName(String appId) {
+        return BUILT_IN_DESKTOP_APPS.contains(appId) ? tr(appId) : getLocalizedAppName(appId);
+    }
+
+    private String getDesktopAppNameKey(String appId) {
+        return switch (appId) {
+            case "Snake" -> "Snake app";
+            case "Notepad" -> "Notepad app";
+            case "hyStat" -> "System Monitor app";
+            case "Themes" -> "Themes app";
+            case "Password" -> "Change Password app";
+            default -> appId;
+        };
+    }
+
+    private void launchDesktopApp(String appId) {
+        switch (appId) {
+            case "Terminal" -> spawnWindow(tr("Terminal"), createTerminal());
+            case "Browser" -> spawnWindow("Web Browser", createWebBrowser("https://www.google.com"));
+            case "Files" -> spawnWindow(tr("Files"), createFileManager());
+            case "Media" -> spawnWindow(tr("Media"), createMediaPlayer());
+            case "Paint" -> spawnWindow(tr("Paint"), createPaintApp());
+            case "Store" -> spawnWindow(tr("Store"), createAppStore());
+            default -> launchInstalledApp(appId);
+        }
+    }
+
+    private void refreshDesktopIconOptions(Node node) {
+        Object optionValue = node.getProperties().get(DESKTOP_ICON_OPTIONS_PROPERTY);
+        if (optionValue instanceof Map<?, ?> options) {
+            for (String appId : getDesktopAppChoices()) {
+                Object checkboxValue = options.get(appId);
+                if (checkboxValue instanceof CheckBox checkbox) {
+                    checkbox.setDisable(STORE_APP_IDS.contains(appId) && !installedApps.contains(appId));
+                    checkbox.setSelected(desktopIconApps.contains(appId));
+                }
+            }
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                refreshDesktopIconOptions(child);
+            }
+        }
     }
 
     // ── Terminal ─────────────────────────────────────────────────────────────────
@@ -908,8 +1023,10 @@ public class HyOS extends Application {
                 () -> spawnWindow("System Monitor", createStatsApp()));
         Button b4 = createAppInstallButton("Themes",
                 () -> spawnWindow("Theme Picker", createThemeApp()));
+        Button b5 = createAppInstallButton("Password",
+                () -> spawnWindow(tr("Change Password app"), createPasswordApp()));
 
-        s.getChildren().addAll(storeTitle, b1, b2, b3, b4, status);
+        s.getChildren().addAll(storeTitle, b1, b2, b3, b4, b5, status);
         updateAppStoreStatus(status);
         return s;
     }
@@ -924,6 +1041,8 @@ public class HyOS extends Application {
                 installedApps.add(appId);
                 dock.getChildren().add(1, createLauncher(getAppIcon(appId), getLocalizedAppName(appId), action));
                 updateStoreButton(btn, appId);
+                updateDesktopIcons();
+                refreshDesktopIconOptions(desktop);
                 refreshOpenWindows();
             }
         });
@@ -946,6 +1065,7 @@ public class HyOS extends Application {
             case "Notepad" -> tr("Notepad app");
             case "hyStat" -> tr("System Monitor app");
             case "Themes" -> tr("Themes app");
+            case "Password" -> tr("Change Password app");
             default -> appId;
         };
     }
@@ -956,27 +1076,68 @@ public class HyOS extends Application {
             case "Notepad" -> spawnWindow(getLocalizedAppName(appId), createNotepad());
             case "hyStat" -> spawnWindow(getLocalizedAppName(appId), createStatsApp());
             case "Themes" -> spawnWindow(getLocalizedAppName(appId), createThemeApp());
+            case "Password" -> spawnWindow(getLocalizedAppName(appId), createPasswordApp());
             default -> { }
         }
     }
 
     private void updateAppStoreStatus(Label status) {
         int count = installedApps.size();
-        if (count == 4) {
+        if (count == STORE_APP_IDS.size()) {
             status.setText(tr("All apps installed. No more items to add."));
         } else {
-            status.setText(count + " " + tr("of") + " 4 " + tr("apps installed") + ".");
+            status.setText(count + " " + tr("of") + " " + STORE_APP_IDS.size() + " " + tr("apps installed") + ".");
         }
     }
 
     private String getAppIcon(String appId) {
         return switch (appId) {
+            case "Terminal" -> "🐚";
+            case "Browser" -> "🌐";
+            case "Files" -> "📂";
+            case "Media" -> "🎬";
+            case "Paint" -> "🎨";
+            case "Store" -> "🛒";
             case "Snake" -> "🕹️";
             case "Notepad" -> "📝";
             case "hyStat" -> "📊";
             case "Themes" -> "🎨";
+            case "Password" -> "🔑";
             default -> "📦";
         };
+    }
+
+    private Node createPasswordApp() {
+        VBox form = new VBox(10);
+        form.setPadding(new Insets(20));
+        form.setStyle("-fx-background-color: " + currentTheme.surface + ";");
+
+        PasswordField currentPassword = new PasswordField();
+        currentPassword.setPromptText(tr("Current password"));
+        PasswordField newPassword = new PasswordField();
+        newPassword.setPromptText(tr("New password"));
+        PasswordField confirmPassword = new PasswordField();
+        confirmPassword.setPromptText(tr("Confirm new password"));
+        Button changeButton = new Button(tr("Change password"));
+        Label status = new Label();
+        status.setWrapText(true);
+        changeButton.setOnAction(e -> {
+            if (!currentPassword.getText().equals(loginPasswordValue)) {
+                status.setText(tr("Current password is incorrect."));
+            } else if (newPassword.getText().isBlank()) {
+                status.setText(tr("Enter a new password."));
+            } else if (!newPassword.getText().equals(confirmPassword.getText())) {
+                status.setText(tr("Passwords do not match."));
+            } else {
+                loginPasswordValue = newPassword.getText();
+                currentPassword.clear();
+                newPassword.clear();
+                confirmPassword.clear();
+                status.setText(tr("Password changed."));
+            }
+        });
+        form.getChildren().addAll(currentPassword, newPassword, confirmPassword, changeButton, status);
+        return form;
     }
 
     private void refreshOpenWindows() {
@@ -1347,7 +1508,7 @@ public class HyOS extends Application {
         loginPassword.setMaxWidth(220);
         loginPassword.setPromptText(tr("Password"));
         loginButton.setOnAction(e -> {
-            if (loginPassword.getText().equals("admin")) {
+            if (loginPassword.getText().equals(loginPasswordValue)) {
                 loginScreen.setVisible(false);
                 desktop.setVisible(true);
                 dock.setVisible(true);
@@ -1460,6 +1621,32 @@ public class HyOS extends Application {
         help.setWrapText(true);
         help.setStyle("-fx-text-fill: " + currentTheme.text + "; -fx-font-size: 13;");
 
+        Label desktopIconsTitle = new Label(tr("Desktop icons"));
+        desktopIconsTitle.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 15; -fx-font-weight: bold;");
+        Label desktopIconsHelp = new Label(tr("Desktop icons help"));
+        desktopIconsHelp.setWrapText(true);
+        desktopIconsHelp.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        FlowPane desktopIconOptions = new FlowPane(10, 8);
+        Map<String, CheckBox> desktopIconCheckboxes = new HashMap<>();
+        for (String appId : getDesktopAppChoices()) {
+            CheckBox iconOption = new CheckBox();
+            setTranslatedText(iconOption, getDesktopAppNameKey(appId));
+            iconOption.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+            iconOption.setSelected(desktopIconApps.contains(appId));
+            iconOption.setDisable(STORE_APP_IDS.contains(appId) && !installedApps.contains(appId));
+            iconOption.setOnAction(e -> {
+                if (iconOption.isSelected()) {
+                    desktopIconApps.add(appId);
+                } else {
+                    desktopIconApps.remove(appId);
+                }
+                updateDesktopIcons();
+            });
+            desktopIconCheckboxes.put(appId, iconOption);
+            desktopIconOptions.getChildren().add(iconOption);
+        }
+        desktopIconOptions.getProperties().put(DESKTOP_ICON_OPTIONS_PROPERTY, desktopIconCheckboxes);
+
         Label accessibilityTitle = new Label(tr("Accessibility"));
         accessibilityTitle.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 15; -fx-font-weight: bold;");
 
@@ -1518,6 +1705,8 @@ public class HyOS extends Application {
                 currentLanguage = language;
                 title.setText(tr("hyOS Settings"));
                 help.setText(tr("Settings help"));
+                desktopIconsTitle.setText(tr("Desktop icons"));
+                desktopIconsHelp.setText(tr("Desktop icons help"));
                 accessibilityTitle.setText(tr("Accessibility"));
                 textSizeLabel.setText(tr("Text size"));
                 highContrastBox.setText(tr("High contrast"));
@@ -1540,6 +1729,7 @@ public class HyOS extends Application {
 
         settings.getChildren().addAll(
                 title, help,
+                desktopIconsTitle, desktopIconsHelp, desktopIconOptions,
                 new Separator(),
                 accessibilityTitle, textSizeRow, highContrastBox, reducedMotionBox, languageRow,
                 lockBtn);
