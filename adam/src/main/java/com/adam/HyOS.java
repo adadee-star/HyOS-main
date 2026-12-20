@@ -7,6 +7,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
+import javafx.scene.Parent;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
@@ -18,6 +19,7 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Text;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 
@@ -30,8 +32,20 @@ import java.util.Random;
 import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class HyOS extends Application {
+
+    private static final String TRANSLATION_PROPERTY = "hyos.translation";
+    private static final String STORE_APP_PROPERTY = "hyos.storeApp";
+    private static final String STORE_STATUS_PROPERTY = "hyos.storeStatus";
+    private static final String TERMINAL_PROPERTY = "hyos.terminal";
+    private static final String TERMINAL_BANNER_PROPERTY = "hyos.terminalBanner";
+    private static final String SAVED_FILENAME_PROPERTY = "hyos.savedFilename";
+    private static final Object BASE_FONT_SIZE_PROPERTY = new Object();
+    private static final Pattern FONT_SIZE_PATTERN = Pattern.compile("-fx-font-size\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)");
+    private static final Pattern FONT_SIZE_DECLARATION_PATTERN = Pattern.compile("-fx-font-size\\s*:\\s*[0-9]+(?:\\.[0-9]+)?(?:px)?\\s*;?");
 
     private Pane desktop;
     private StackPane root;
@@ -182,11 +196,88 @@ public class HyOS extends Application {
         de.put("LOG IN", "ANMELDEN");
         de.put("Password", "Passwort (admin)");
 
+        addTranslation(en, es, fr, de, "Software Store", "Software Store", "Tienda de software", "Magasin de logiciels", "Software-Store");
+        addTranslation(en, es, fr, de, "Install", "Install", "Instalar", "Installer", "Installieren");
+        addTranslation(en, es, fr, de, "Snake app", "Snake", "Snake", "Snake", "Snake");
+        addTranslation(en, es, fr, de, "Notepad app", "Notepad", "Bloc de notas", "Bloc-notes", "Editor");
+        addTranslation(en, es, fr, de, "System Monitor app", "System Monitor", "Monitor del sistema", "Moniteur système", "Systemmonitor");
+        addTranslation(en, es, fr, de, "Themes app", "Themes", "Temas", "Thèmes", "Designs");
+        addTranslation(en, es, fr, de, "Installed", "Installed", "Instalado", "Installé", "Installiert");
+        addTranslation(en, es, fr, de, "All apps installed. No more items to add.", "All apps installed. No more items to add.",
+                "Todas las aplicaciones están instaladas. No hay más elementos.", "Toutes les applications sont installées. Aucun autre élément à ajouter.",
+                "Alle Apps installiert. Es gibt keine weiteren Elemente.");
+        addTranslation(en, es, fr, de, "apps installed", "apps installed", "aplicaciones instaladas", "applications installées", "Apps installiert");
+        addTranslation(en, es, fr, de, "of", "of", "de", "sur", "von");
+        addTranslation(en, es, fr, de, "Type 'help' for available commands.", "Type 'help' for available commands.",
+                "Escribe 'help' para ver los comandos disponibles.", "Tapez 'help' pour afficher les commandes disponibles.",
+                "Gib 'help' ein, um verfügbare Befehle anzuzeigen.");
+        addTranslation(en, es, fr, de, "Commands: help, sudo su\nLocked: ls, neofetch, clear, open [app], sudo rm -rf /",
+                "Commands: help, sudo su\nLocked: ls, neofetch, clear, open [app], sudo rm -rf /",
+                "Comandos: help, sudo su\nBloqueados: ls, neofetch, clear, open [app], sudo rm -rf /",
+                "Commandes : help, sudo su\nVerrouillées : ls, neofetch, clear, open [app], sudo rm -rf /",
+                "Befehle: help, sudo su\nGesperrt: ls, neofetch, clear, open [app], sudo rm -rf /");
+        addTranslation(en, es, fr, de, "SUPERUSER PRIVILEGES ENABLED.", "SUPERUSER PRIVILEGES ENABLED.",
+                "PRIVILEGIOS DE SUPERUSUARIO ACTIVADOS.", "PRIVILÈGES SUPERUTILISATEUR ACTIVÉS.", "SUPERUSER-RECHTE AKTIVIERT.");
+        addTranslation(en, es, fr, de, "Access Denied: You must be root. Type 'sudo su'.", "Access Denied: You must be root. Type 'sudo su'.",
+                "Acceso denegado: debes ser root. Escribe 'sudo su'.", "Accès refusé : vous devez être root. Tapez 'sudo su'.",
+                "Zugriff verweigert: Du musst root sein. Gib 'sudo su' ein.");
+        addTranslation(en, es, fr, de, "sh: unknown command: ", "sh: unknown command: ", "sh: comando desconocido: ",
+                "sh : commande inconnue : ", "sh: unbekannter Befehl: ");
+        addTranslation(en, es, fr, de, "Size:", "Size:", "Tamaño:", "Taille :", "Größe:");
+        addTranslation(en, es, fr, de, "Paint Eraser", "⬜ Eraser", "⬜ Borrador", "⬜ Gomme", "⬜ Radierer");
+        addTranslation(en, es, fr, de, "Paint Clear", "🗑 Clear", "🗑 Limpiar", "🗑 Effacer", "🗑 Leeren");
+        addTranslation(en, es, fr, de, "Theme Picker", "Theme Picker", "Selector de temas", "Sélecteur de thème", "Designauswahl");
+        addTranslation(en, es, fr, de, "Web Browser", "Web Browser", "Navegador web", "Navigateur web", "Webbrowser");
+        addTranslation(en, es, fr, de, "Notepad", "Notepad", "Bloc de notas", "Bloc-notes", "Editor");
+        addTranslation(en, es, fr, de, "CPU Usage: 4%", "CPU Usage: 4%", "Uso de CPU: 4%", "Utilisation CPU : 4 %", "CPU-Auslastung: 4 %");
+        addTranslation(en, es, fr, de, "RAM: 850MB / 16GB", "RAM: 850MB / 16GB", "RAM: 850MB / 16GB", "RAM : 850 Mo / 16 Go", "RAM: 850 MB / 16 GB");
+        addTranslation(en, es, fr, de, "Disk: 120GB / 512GB", "Disk: 120GB / 512GB", "Disco: 120GB / 512GB", "Disque : 120 Go / 512 Go", "Festplatte: 120 GB / 512 GB");
+        addTranslation(en, es, fr, de, "Network: 12Mbps down, 3Mbps up", "Network: 12Mbps down, 3Mbps up",
+                "Red: 12Mbps de descarga, 3Mbps de subida", "Réseau : 12 Mbit/s descendant, 3 Mbit/s montant",
+                "Netzwerk: 12 Mbit/s Download, 3 Mbit/s Upload");
+        addTranslation(en, es, fr, de, "Temperature: 45°C", "Temperature: 45°C", "Temperatura: 45°C", "Température : 45 °C", "Temperatur: 45 °C");
+        addTranslation(en, es, fr, de, "Start typing...", "Start typing...", "Empieza a escribir...", "Commencez à écrire...", "Hier schreiben...");
+        addTranslation(en, es, fr, de, "Save Button", "💾 Save", "💾 Guardar", "💾 Enregistrer", "💾 Speichern");
+        addTranslation(en, es, fr, de, "Saved as ", "Saved as ", "Guardado como ", "Enregistré sous ", "Gespeichert als ");
+        addTranslation(en, es, fr, de, "Theme title", "🎨  Choose a Theme", "🎨  Elige un tema", "🎨  Choisissez un thème", "🎨  Design auswählen");
+        addTranslation(en, es, fr, de, "Apply Theme", "Apply Theme", "Aplicar tema", "Appliquer le thème", "Design anwenden");
+        addTranslation(en, es, fr, de, "Dark Theme", "Dark", "Oscuro", "Sombre", "Dunkel");
+        addTranslation(en, es, fr, de, "Light Theme", "Light", "Claro", "Clair", "Hell");
+        addTranslation(en, es, fr, de, "Dracula Theme", "Dracula", "Dracula", "Dracula", "Dracula");
+        addTranslation(en, es, fr, de, "Solar Theme", "Solar", "Solar", "Solaire", "Solar");
+        addTranslation(en, es, fr, de, "Double-click a file to open it", "Double-click a file to open it", "Haz doble clic en un archivo para abrirlo",
+                "Double-cliquez sur un fichier pour l'ouvrir", "Datei zum Öffnen doppelklicken");
+        addTranslation(en, es, fr, de, "Opened: ", "Opened: ", "Abierto: ", "Ouvert : ", "Geöffnet: ");
+        addTranslation(en, es, fr, de, "System file  •  Read-only", "System file  •  Read-only", "Archivo del sistema  •  Solo lectura",
+                "Fichier système  •  Lecture seule", "Systemdatei  •  Schreibgeschützt");
+        addTranslation(en, es, fr, de, "Configuration  •  Text", "Configuration  •  Text", "Configuración  •  Texto",
+                "Configuration  •  Texte", "Konfiguration  •  Text");
+        addTranslation(en, es, fr, de, "Temporary file  •  Cache", "Temporary file  •  Cache", "Archivo temporal  •  Caché",
+                "Fichier temporaire  •  Cache", "Temporäre Datei  •  Cache");
+        addTranslation(en, es, fr, de, "Plain text  •  Editable", "Plain text  •  Editable", "Texto sin formato  •  Editable",
+                "Texte brut  •  Modifiable", "Klartext  •  Bearbeitbar");
+        addTranslation(en, es, fr, de, "File", "File", "Archivo", "Fichier", "Datei");
+        addTranslation(en, es, fr, de, "Cannot preview this file type.", "Cannot preview this file type.", "No se puede previsualizar este tipo de archivo.",
+                "Impossible de prévisualiser ce type de fichier.", "Dieser Dateityp kann nicht angezeigt werden.");
+        addTranslation(en, es, fr, de, "Score: ", "Score: ", "Puntuación: ", "Score : ", "Punktzahl: ");
+        addTranslation(en, es, fr, de, "Snake win", "🎉 YOU WIN!", "🎉 ¡GANASTE!", "🎉 VOUS AVEZ GAGNÉ !", "🎉 DU GEWINNST!");
+        addTranslation(en, es, fr, de, "Snake game over", "💀 GAME OVER", "💀 FIN DEL JUEGO", "💀 FIN DE PARTIE", "💀 SPIEL VORBEI");
+        addTranslation(en, es, fr, de, "Snake high scores", "── High Scores ──", "── Mejores puntuaciones ──", "── Meilleurs scores ──", "── Bestenlisten ──");
+        addTranslation(en, es, fr, de, "Snake play again", "▶  Play Again", "▶  Jugar de nuevo", "▶  Rejouer", "▶  Nochmal spielen");
+
         result.put(Language.ENGLISH, en);
         result.put(Language.SPANISH, es);
         result.put(Language.FRENCH, fr);
         result.put(Language.GERMAN, de);
         return result;
+    }
+
+    private void addTranslation(Map<String, String> en, Map<String, String> es, Map<String, String> fr,
+            Map<String, String> de, String key, String english, String spanish, String french, String german) {
+        en.put(key, english);
+        es.put(key, spanish);
+        fr.put(key, french);
+        de.put(key, german);
     }
 
     private String tr(String key) {
@@ -196,7 +287,7 @@ public class HyOS extends Application {
 
     private void applyAccessibility() {
         String base = highContrast ? "#000000" : currentTheme.bg;
-        root.setStyle("-fx-background-color: " + base + "; -fx-font-size: " + (12 * textScale) + "px;");
+        root.setStyle("-fx-background-color: " + base + ";");
 
         if (highContrast) {
             desktop.setStyle("-fx-background-color: #000000;");
@@ -206,6 +297,88 @@ public class HyOS extends Application {
                     + "-fx-font-weight: bold; -fx-font-size: " + (12 * textScale) + "px;");
         } else {
             applyTheme(currentTheme);
+        }
+        applyTextScale(root);
+    }
+
+    private void applyTextScale(Node node) {
+        Map<Object, Object> properties = node.getProperties();
+        if (node instanceof Control || node instanceof Text) {
+            Object storedSize = properties.get(BASE_FONT_SIZE_PROPERTY);
+            if (!(storedSize instanceof Number)) {
+                Matcher matcher = FONT_SIZE_PATTERN.matcher(node.getStyle() == null ? "" : node.getStyle());
+                double baseSize = matcher.find() ? Double.parseDouble(matcher.group(1)) : 12;
+                properties.put(BASE_FONT_SIZE_PROPERTY, baseSize);
+                storedSize = baseSize;
+            }
+            String style = node.getStyle() == null ? "" : node.getStyle();
+            style = FONT_SIZE_DECLARATION_PATTERN.matcher(style).replaceAll("");
+            String scaledSize = "-fx-font-size: "
+                    + (((Number) storedSize).doubleValue() * textScale) + "px;";
+            node.setStyle(style.isBlank() ? scaledSize : style + "; " + scaledSize);
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                applyTextScale(child);
+            }
+        }
+    }
+
+    private void applyTextScaleToUpdatedStyle(Node node) {
+        Matcher matcher = FONT_SIZE_PATTERN.matcher(node.getStyle() == null ? "" : node.getStyle());
+        node.getProperties().put(BASE_FONT_SIZE_PROPERTY,
+                matcher.find() ? Double.parseDouble(matcher.group(1)) : 12);
+        applyTextScale(node);
+    }
+
+    private void setTranslatedText(Labeled node, String key) {
+        node.getProperties().put(TRANSLATION_PROPERTY, key);
+        node.setText(tr(key));
+    }
+
+    private String findTranslationKey(String text) {
+        for (Map<String, String> language : translations.values()) {
+            for (Map.Entry<String, String> entry : language.entrySet()) {
+                if (entry.getValue().equals(text)) {
+                    return entry.getKey();
+                }
+            }
+        }
+        return null;
+    }
+
+    private void refreshLocalizedNode(Node node) {
+        Object key = node.getProperties().get(TRANSLATION_PROPERTY);
+        if (key instanceof String translationKey && node instanceof Labeled labeled) {
+            labeled.setText(tr(translationKey));
+        } else if (key instanceof String translationKey && node instanceof TextInputControl textInput) {
+            textInput.setPromptText(tr(translationKey));
+        }
+        if (node instanceof Button button && node.getProperties().get(STORE_APP_PROPERTY) instanceof String appId) {
+            updateStoreButton(button, appId);
+        }
+        if (node instanceof Label label && Boolean.TRUE.equals(node.getProperties().get(STORE_STATUS_PROPERTY))) {
+            updateAppStoreStatus(label);
+        }
+        if (node instanceof Label label && node.getProperties().get(SAVED_FILENAME_PROPERTY) instanceof String filename) {
+            label.setText(tr("Saved as ") + filename);
+        }
+        if (node instanceof Label label && node.getProperties().get("hyos.openedFile") instanceof String filename) {
+            label.setText(tr("Opened: ") + filename);
+        }
+        if (node instanceof Label label && node.getProperties().get("hyos.selectedFile") instanceof String filename) {
+            label.setText(filename + "  —  " + getFileMeta(filename));
+        }
+        if (node instanceof Label label && node.getProperties().get("hyos.score") instanceof Number score) {
+            label.setText(tr("Score: ") + score.intValue());
+        }
+        if (node instanceof TextArea textArea && Boolean.TRUE.equals(node.getProperties().get(TERMINAL_PROPERTY))) {
+            updateTerminalBanner(textArea);
+        }
+        if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                refreshLocalizedNode(child);
+            }
         }
     }
 
@@ -218,6 +391,7 @@ public class HyOS extends Application {
         systemClock.setStyle("-fx-text-fill: " + t.accent
                 + "; -fx-font-family: monospace; -fx-font-weight: bold;");
         root.setStyle("-fx-background-color: " + t.bg + ";");
+        applyTextScale(root);
     }
 
     // ── Startup ──────────────────────────────────────────────────────────────────
@@ -279,6 +453,11 @@ public class HyOS extends Application {
                 createLauncher("🎬", tr("Media"), () -> spawnWindow(tr("Media"), createMediaPlayer())),
                 createLauncher("🎨", tr("Paint"), () -> spawnWindow(tr("Paint"), createPaintApp())),
                 createLauncher("🛒", tr("Store"), () -> spawnWindow(tr("Store"), createAppStore())));
+
+        for (String appId : installedApps) {
+            dock.getChildren().add(createLauncher(getAppIcon(appId), getLocalizedAppName(appId),
+                    () -> launchInstalledApp(appId)));
+        }
         
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -289,7 +468,10 @@ public class HyOS extends Application {
     // ── Terminal ─────────────────────────────────────────────────────────────────
     private Node createTerminal() {
         TextArea ta = new TextArea(
-                osName + " Shell\nType 'help' for available commands.\n\n" + currentUser + "@hyos:~$ ");
+                osName + " Shell\n" + tr("Type 'help' for available commands.") + "\n\n"
+                        + currentUser + "@hyos:~$ ");
+        ta.getProperties().put(TERMINAL_PROPERTY, true);
+        ta.getProperties().put(TERMINAL_BANNER_PROPERTY, tr("Type 'help' for available commands."));
         ta.setStyle(
                 "-fx-control-inner-background: black; -fx-text-fill: #10b981; -fx-font-family: 'Consolas', monospace;");
         ta.setOnKeyPressed(e -> {
@@ -300,13 +482,14 @@ public class HyOS extends Application {
                 ta.appendText("\n");
 
                 if (input.equals("help")) {
-                    ta.appendText("Commands: help, sudo su\nLocked: ls, neofetch, clear, open [app], sudo rm -rf /");
+                    ta.appendText(tr("Commands: help, sudo su\nLocked: ls, neofetch, clear, open [app], sudo rm -rf /"));
                 } else if (input.equals("sudo su")) {
                     isRoot = true;
                     ta.setStyle("-fx-control-inner-background: #1a0000; -fx-text-fill: #ef4444;");
-                    ta.appendText("SUPERUSER PRIVILEGES ENABLED.");
+                    applyTextScaleToUpdatedStyle(ta);
+                    ta.appendText(tr("SUPERUSER PRIVILEGES ENABLED."));
                 } else if (!isRoot) {
-                    ta.appendText("Access Denied: You must be root. Type 'sudo su'.");
+                    ta.appendText(tr("Access Denied: You must be root. Type 'sudo su'."));
                 } else {
                     if (input.equals("neofetch")) {
                         ta.appendText("      hyOS\n    _______     OS: " + osName
@@ -314,6 +497,7 @@ public class HyOS extends Application {
                     } else if (input.equals("sudo rm -rf /")) {
                         virtualDisk.clear();
                         ta.setStyle("-fx-control-inner-background: #450a0a; -fx-text-fill: white;");
+                        applyTextScaleToUpdatedStyle(ta);
                         ta.appendText("ERASING ROOT... SYSTEM FAILURE IMMINENT.");
                         Platform.runLater(() -> spawnWindow("RECOVERY",
                                 createWebBrowser("https://www.youtube.com")));
@@ -326,7 +510,7 @@ public class HyOS extends Application {
                         e.consume();
                         return;
                     } else {
-                        ta.appendText("sh: unknown command: " + input);
+                        ta.appendText(tr("sh: unknown command: ") + input);
                     }
                 }
                 ta.appendText("\n" + (isRoot ? "root@hyos:# " : currentUser + "@hyos:~$ "));
@@ -335,6 +519,20 @@ public class HyOS extends Application {
             }
         });
         return ta;
+    }
+
+    private void updateTerminalBanner(TextArea textArea) {
+        Object previous = textArea.getProperties().get(TERMINAL_BANNER_PROPERTY);
+        String current = tr("Type 'help' for available commands.");
+        if (previous instanceof String previousText) {
+            String text = textArea.getText();
+            int bannerStart = text.indexOf(previousText);
+            if (bannerStart >= 0) {
+                textArea.setText(text.substring(0, bannerStart) + current
+                        + text.substring(bannerStart + previousText.length()));
+            }
+        }
+        textArea.getProperties().put(TERMINAL_BANNER_PROPERTY, current);
     }
 
     private void handleShellLaunch(String app) {
@@ -369,6 +567,10 @@ public class HyOS extends Application {
             titleBar.setStyle(
                     "-fx-background-color: #0f172a; -fx-padding: 10; -fx-cursor: move; -fx-background-radius: 12 12 0 0;");
             Label l = new Label(title);
+            String titleKey = findTranslationKey(title);
+            if (titleKey != null) {
+                setTranslatedText(l, titleKey);
+            }
             l.setStyle("-fx-text-fill: #38bdf8; -fx-font-weight: bold;");
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -462,7 +664,8 @@ public class HyOS extends Application {
         gamePane.setStyle("-fx-background-color: black;");
 
         // Score label (top-left HUD)
-        Label scoreLabel = new Label("Score: 0");
+        Label scoreLabel = new Label(tr("Score: ") + "0");
+        scoreLabel.getProperties().put("hyos.score", 0);
         scoreLabel.setStyle("-fx-text-fill: #22c55e; -fx-font-family: monospace; "
                 + "-fx-font-size: 16; -fx-font-weight: bold; -fx-padding: 8 14;");
         StackPane.setAlignment(scoreLabel, Pos.TOP_LEFT);
@@ -503,7 +706,8 @@ public class HyOS extends Application {
             dirChangedThisTick[0] = false;
             state[0] = 0;
             placeFood.run();
-            scoreLabel.setText("Score: 0");
+            scoreLabel.setText(tr("Score: ") + "0");
+            scoreLabel.getProperties().put("hyos.score", 0);
             overlay.setVisible(false);
             canvas.requestFocus();
         };
@@ -518,17 +722,20 @@ public class HyOS extends Application {
             overlay.getChildren().clear();
 
             boolean won = state[0] == 2;
-            Label title = new Label(won ? "🎉 YOU WIN!" : "💀 GAME OVER");
+            Label title = new Label();
+            setTranslatedText(title, won ? "Snake win" : "Snake game over");
             title.setStyle("-fx-text-fill: " + (won ? "#facc15" : "#ef4444")
                     + "; -fx-font-size: 36; -fx-font-weight: bold; -fx-font-family: monospace;");
 
-            Label finalScore = new Label("Score: " + score[0]);
+            Label finalScore = new Label(tr("Score: ") + score[0]);
+            finalScore.getProperties().put("hyos.score", score[0]);
             finalScore.setStyle("-fx-text-fill: white; -fx-font-size: 20; -fx-font-family: monospace;");
 
             // High-score list (top 5)
             VBox hsBox = new VBox(4);
             hsBox.setAlignment(Pos.CENTER);
-            Label hsTitle = new Label("── High Scores ──");
+            Label hsTitle = new Label();
+            setTranslatedText(hsTitle, "Snake high scores");
             hsTitle.setStyle("-fx-text-fill: #38bdf8; -fx-font-family: monospace; -fx-font-size: 14;");
             hsBox.getChildren().add(hsTitle);
             int limit = Math.min(5, snakeHighScores.size());
@@ -538,13 +745,15 @@ public class HyOS extends Application {
                 hsBox.getChildren().add(row);
             }
 
-            Button restart = new Button("▶  Play Again");
+            Button restart = new Button();
+            setTranslatedText(restart, "Snake play again");
             restart.setStyle("-fx-background-color: #22c55e; -fx-text-fill: white; "
                     + "-fx-font-size: 16; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 10 28;");
             restart.setOnAction(ev -> resetRef[0].run());
 
             overlay.getChildren().addAll(title, finalScore, hsBox, restart);
             overlay.setVisible(true);
+            applyTextScale(overlay);
         };
 
         // ── Key handler ─────────────────────────────────────────────────
@@ -621,7 +830,8 @@ public class HyOS extends Application {
                     snake.add(0, new int[] { nX, nY });
                     if (nX == food[0] && nY == food[1]) {
                         score[0]++;
-                        scoreLabel.setText("Score: " + score[0]);
+                        scoreLabel.getProperties().put("hyos.score", score[0]);
+                        scoreLabel.setText(tr("Score: ") + score[0]);
                         if (snake.size() == TOTAL_CELLS) {
                             state[0] = 2; // WIN
                         } else {
@@ -684,17 +894,19 @@ public class HyOS extends Application {
         VBox s = new VBox(15);
         s.setPadding(new Insets(20));
         s.setStyle("-fx-background-color: #3e78ff;");
-        Label storeTitle = new Label("Software Store");
+        Label storeTitle = new Label();
+        setTranslatedText(storeTitle, "Software Store");
         storeTitle.setStyle("-fx-text-fill: #000000; -fx-font-size: 12;");
         Label status = new Label();
         status.setStyle("-fx-text-fill: #000000; -fx-font-size: 12;");
+        status.getProperties().put(STORE_STATUS_PROPERTY, true);
 
-        Button b1 = createAppInstallButton("Install 🕹️ Snake", "Snake", () -> spawnSnake());
-        Button b2 = createAppInstallButton("Install 📝 Notepad", "Notepad",
+        Button b1 = createAppInstallButton("Snake", () -> spawnSnake());
+        Button b2 = createAppInstallButton("Notepad",
                 () -> spawnWindow("Notepad", createNotepad()));
-        Button b3 = createAppInstallButton("Install 📊 hyStat", "hyStat",
+        Button b3 = createAppInstallButton("hyStat",
                 () -> spawnWindow("System Monitor", createStatsApp()));
-        Button b4 = createAppInstallButton("Install 🎨 Themes", "Themes",
+        Button b4 = createAppInstallButton("Themes",
                 () -> spawnWindow("Theme Picker", createThemeApp()));
 
         s.getChildren().addAll(storeTitle, b1, b2, b3, b4, status);
@@ -702,31 +914,58 @@ public class HyOS extends Application {
         return s;
     }
 
-    private Button createAppInstallButton(String label, String appId, Runnable action) {
-        Button btn = new Button(label);
+    private Button createAppInstallButton(String appId, Runnable action) {
+        Button btn = new Button();
+        btn.getProperties().put(STORE_APP_PROPERTY, appId);
         btn.setStyle("-fx-text-fill: black; -fx-font-size: 12;");
-        if (installedApps.contains(appId)) {
-            btn.setText("✔ Installed");
-            btn.setDisable(true);
-        }
+        updateStoreButton(btn, appId);
         btn.setOnAction(e -> {
             if (!installedApps.contains(appId)) {
                 installedApps.add(appId);
-                dock.getChildren().add(1, createLauncher(getAppIcon(appId), appId, action));
-                btn.setText("✔ Installed");
-                btn.setDisable(true);
-                updateAllAppStoreWindows();
+                dock.getChildren().add(1, createLauncher(getAppIcon(appId), getLocalizedAppName(appId), action));
+                updateStoreButton(btn, appId);
+                refreshOpenWindows();
             }
         });
         return btn;
     }
 
+    private void updateStoreButton(Button button, String appId) {
+        if (installedApps.contains(appId)) {
+            button.setText("✔ " + tr("Installed"));
+            button.setDisable(true);
+        } else {
+            button.setText(tr("Install") + " " + getAppIcon(appId) + " " + getLocalizedAppName(appId));
+            button.setDisable(false);
+        }
+    }
+
+    private String getLocalizedAppName(String appId) {
+        return switch (appId) {
+            case "Snake" -> tr("Snake app");
+            case "Notepad" -> tr("Notepad app");
+            case "hyStat" -> tr("System Monitor app");
+            case "Themes" -> tr("Themes app");
+            default -> appId;
+        };
+    }
+
+    private void launchInstalledApp(String appId) {
+        switch (appId) {
+            case "Snake" -> spawnSnake();
+            case "Notepad" -> spawnWindow(getLocalizedAppName(appId), createNotepad());
+            case "hyStat" -> spawnWindow(getLocalizedAppName(appId), createStatsApp());
+            case "Themes" -> spawnWindow(getLocalizedAppName(appId), createThemeApp());
+            default -> { }
+        }
+    }
+
     private void updateAppStoreStatus(Label status) {
         int count = installedApps.size();
         if (count == 4) {
-            status.setText("All apps installed. No more items to add.");
+            status.setText(tr("All apps installed. No more items to add."));
         } else {
-            status.setText(count + " of 4 apps installed.");
+            status.setText(count + " " + tr("of") + " 4 " + tr("apps installed") + ".");
         }
     }
 
@@ -740,26 +979,9 @@ public class HyOS extends Application {
         };
     }
 
-    private void updateAllAppStoreWindows() {
+    private void refreshOpenWindows() {
         for (Node child : desktop.getChildren()) {
-            if (child instanceof HyWindow win && win.getChildren().size() > 1) {
-                Node content = win.getChildren().get(1);
-                if (content instanceof VBox box) {
-                    for (Node item : box.getChildren()) {
-                        if (item instanceof Label lbl && lbl.getText().startsWith("All apps installed")) {
-                            updateAppStoreStatus((Label) item);
-                        }
-                        if (item instanceof Button btn && btn.getText().startsWith("Install")) {
-                            String buttonText = btn.getText();
-                            String appId = buttonText.substring(buttonText.indexOf(' ') + 1).replace("🕹️ ", "Snake").replace("📝 ", "Notepad").replace("📊 ", "hyStat").replace("🎨 ", "Themes");
-                            if (installedApps.contains(appId)) {
-                                btn.setText("✔ Installed");
-                                btn.setDisable(true);
-                            }
-                        }
-                    }
-                }
-            }
+            refreshLocalizedNode(child);
         }
     }
 
@@ -768,9 +990,17 @@ public class HyOS extends Application {
     private Node createStatsApp() {
         VBox stats = new VBox(10);
         stats.setPadding(new Insets(20));
-        stats.getChildren().addAll(new Label("CPU Usage: 4%"), new Label("RAM: 850MB / 16GB"));
-        stats.getChildren().addAll(new Label("Disk: 120GB / 512GB"), new Label("Network: 12Mbps down, 3Mbps up"));
-        stats.getChildren().addAll(new Label("Temperature: 45°C"));
+        Label cpu = new Label();
+        setTranslatedText(cpu, "CPU Usage: 4%");
+        Label ram = new Label();
+        setTranslatedText(ram, "RAM: 850MB / 16GB");
+        Label disk = new Label();
+        setTranslatedText(disk, "Disk: 120GB / 512GB");
+        Label network = new Label();
+        setTranslatedText(network, "Network: 12Mbps down, 3Mbps up");
+        Label temperature = new Label();
+        setTranslatedText(temperature, "Temperature: 45°C");
+        stats.getChildren().addAll(cpu, ram, disk, network, temperature);
         return stats;
     }
 
@@ -842,7 +1072,8 @@ public class HyOS extends Application {
         palette.getChildren().add(sep2);
 
         // Brush size slider
-        Label sizeLabel = new Label("Size:");
+        Label sizeLabel = new Label();
+        setTranslatedText(sizeLabel, "Size:");
         sizeLabel.setStyle("-fx-font-size: 11;");
         Slider sizeSlider = new Slider(1, 40, 5);
         sizeSlider.setPrefWidth(100);
@@ -850,7 +1081,8 @@ public class HyOS extends Application {
         palette.getChildren().addAll(sizeLabel, sizeSlider);
 
         // Eraser button
-        Button eraser = new Button("⬜ Eraser");
+        Button eraser = new Button();
+        setTranslatedText(eraser, "Paint Eraser");
         eraser.setOnAction(e -> {
             brushColor[0] = Color.WHITE;
             selected.setFill(Color.WHITE);
@@ -858,7 +1090,8 @@ public class HyOS extends Application {
         palette.getChildren().add(eraser);
 
         // Clear button
-        Button clear = new Button("🗑 Clear");
+        Button clear = new Button();
+        setTranslatedText(clear, "Paint Clear");
         clear.setOnAction(e -> {
             gc.setFill(Color.WHITE);
             gc.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
@@ -893,13 +1126,15 @@ public class HyOS extends Application {
 
     private Node createNotepadFor(String existingFilename, String initialContent) {
         TextArea ta = new TextArea(initialContent);
-        ta.setPromptText("Start typing...");
+        ta.getProperties().put(TRANSLATION_PROPERTY, "Start typing...");
+        ta.setPromptText(tr("Start typing..."));
         ta.setStyle("-fx-font-family: 'Consolas', monospace; -fx-font-size: 13;");
 
         // Track the current filename so re-saves update the same entry
         final String[] currentFilename = { existingFilename };
 
-        Button saveBtn = new Button("💾 Save");
+        Button saveBtn = new Button();
+        setTranslatedText(saveBtn, "Save Button");
         Label status = new Label("");
         status.setStyle("-fx-text-fill: #22c55e; -fx-font-size: 11;");
 
@@ -911,13 +1146,17 @@ public class HyOS extends Application {
             }
             // Persist the content
             virtualDiskContents.put(currentFilename[0], ta.getText());
-            status.setText("Saved as " + currentFilename[0]);
+            status.getProperties().put(SAVED_FILENAME_PROPERTY, currentFilename[0]);
+            status.setText(tr("Saved as ") + currentFilename[0]);
             Thread t = new Thread(() -> {
                 try {
                     Thread.sleep(3000);
                 } catch (Exception ignored) {
                 }
-                Platform.runLater(() -> status.setText(""));
+                Platform.runLater(() -> {
+                    status.getProperties().remove(SAVED_FILENAME_PROPERTY);
+                    status.setText("");
+                });
             });
             t.setDaemon(true);
             t.start();
@@ -940,14 +1179,22 @@ public class HyOS extends Application {
         box.setAlignment(Pos.TOP_LEFT);
         box.setStyle("-fx-background-color: " + currentTheme.bg + ";");
 
-        Label title = new Label("🎨  Choose a Theme");
+        Label title = new Label();
+        setTranslatedText(title, "Theme title");
         title.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: " + currentTheme.accent + ";");
 
         ToggleGroup group = new ToggleGroup();
         VBox buttons = new VBox(12);
 
         for (Theme t : Theme.values()) {
-            RadioButton rb = new RadioButton(t.label);
+            RadioButton rb = new RadioButton();
+            String themeKey = switch (t) {
+                case DARK -> "Dark Theme";
+                case LIGHT -> "Light Theme";
+                case DRACULA -> "Dracula Theme";
+                case SOLARIZED -> "Solar Theme";
+            };
+            setTranslatedText(rb, themeKey);
             rb.setToggleGroup(group);
             rb.setSelected(t == currentTheme);
             rb.setUserData(t);
@@ -967,7 +1214,8 @@ public class HyOS extends Application {
             buttons.getChildren().add(row);
         }
 
-        Button applyBtn = new Button("Apply Theme");
+        Button applyBtn = new Button();
+        setTranslatedText(applyBtn, "Apply Theme");
         applyBtn.setStyle("-fx-background-color: " + currentTheme.accent
                 + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 8 20;");
         applyBtn.setOnAction(e -> {
@@ -978,6 +1226,7 @@ public class HyOS extends Application {
                 // Refresh the box style to match new theme
                 box.setStyle("-fx-background-color: " + chosen.bg + ";");
                 title.setStyle("-fx-font-size: 18; -fx-font-weight: bold; -fx-text-fill: " + chosen.accent + ";");
+                applyTextScaleToUpdatedStyle(title);
                 applyBtn.setStyle("-fx-background-color: " + chosen.accent
                         + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 8 20;");
             }
@@ -993,7 +1242,8 @@ public class HyOS extends Application {
         container.setStyle("-fx-background-color: #0f172a;");
 
         // Toolbar
-        Label hint = new Label("Double-click a file to open it");
+        Label hint = new Label();
+        setTranslatedText(hint, "Double-click a file to open it");
         hint.setStyle("-fx-text-fill: #475569; -fx-font-size: 11; -fx-padding: 6 10;");
 
         ListView<String> lv = new ListView<>();
@@ -1011,11 +1261,16 @@ public class HyOS extends Application {
                 if (file == null)
                     return;
                 openFile(file);
-                status.setText("Opened: " + file);
+                status.getProperties().remove("hyos.selectedFile");
+                status.getProperties().put("hyos.openedFile", file);
+                status.setText(tr("Opened: ") + file);
             } else if (e.getClickCount() == 1) {
                 String file = lv.getSelectionModel().getSelectedItem();
-                if (file != null)
+                if (file != null) {
+                    status.getProperties().remove("hyos.openedFile");
+                    status.getProperties().put("hyos.selectedFile", file);
                     status.setText(file + "  —  " + getFileMeta(file));
+                }
             }
         });
 
@@ -1026,14 +1281,14 @@ public class HyOS extends Application {
     /** Returns a fake metadata string for display in the status bar */
     private String getFileMeta(String filename) {
         if (filename.endsWith(".sys"))
-            return "System file  •  Read-only";
+            return tr("System file  •  Read-only");
         if (filename.endsWith(".cfg"))
-            return "Configuration  •  Text";
+            return tr("Configuration  •  Text");
         if (filename.endsWith(".tmp"))
-            return "Temporary file  •  Cache";
+            return tr("Temporary file  •  Cache");
         if (filename.endsWith(".txt"))
-            return "Plain text  •  Editable";
-        return "File";
+            return tr("Plain text  •  Editable");
+        return tr("File");
     }
 
     /** Decides how to open a file based on its extension */
@@ -1270,6 +1525,7 @@ public class HyOS extends Application {
                 languageLabel.setText(tr("Language"));
                 lockBtn.setText(tr("Lock Screen"));
                 refreshLauncher();
+                refreshOpenWindows();
                 if (loginTitle != null) {
                     loginButton.setText(tr("LOG IN"));
                     loginPassword.setPromptText(tr("Password"));
@@ -1300,6 +1556,7 @@ public class HyOS extends Application {
     private void spawnSnake() {
         HyWindow win = new HyWindow("Snake", createSnakeGame());
         desktop.getChildren().add(win);
+        applyTextScale(win);
         win.toFront();
         // Maximize after layout pass so desktop dimensions are known
         Platform.runLater(() -> {
@@ -1312,6 +1569,7 @@ public class HyOS extends Application {
     private void spawnWindow(String title, Node content) {
         HyWindow win = new HyWindow(title, content);
         desktop.getChildren().add(win);
+        applyTextScale(win);
         win.toFront();
     }
 
