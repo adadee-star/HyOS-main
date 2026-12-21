@@ -4,6 +4,8 @@ package com.adam;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
@@ -15,7 +17,11 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.*;
 import javafx.scene.effect.DropShadow;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
@@ -25,6 +31,12 @@ import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +46,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 
 public class HyOS extends Application {
 
@@ -62,8 +76,8 @@ public class HyOS extends Application {
     private boolean isRoot = false;
     private String currentUser = "admin";
     private String osName = "hyOS Apex v10.2";
-    private List<String> virtualDisk = new ArrayList<>(
-            List.of("kernel.sys", "config.cfg", "media_cache.tmp", "readme.txt"));
+    private final ObservableList<String> virtualDisk = FXCollections.observableArrayList(
+            "kernel.sys", "config.cfg", "media_cache.tmp", "readme.txt");
 
     private final Set<String> installedApps = new HashSet<>();
     private final Set<String> desktopIconApps = new HashSet<>(List.of("Terminal", "Browser", "Files"));
@@ -301,6 +315,12 @@ public class HyOS extends Application {
         addTranslation(en, es, fr, de, "Snake game over", "💀 GAME OVER", "💀 FIN DEL JUEGO", "💀 FIN DE PARTIE", "💀 SPIEL VORBEI");
         addTranslation(en, es, fr, de, "Snake high scores", "── High Scores ──", "── Mejores puntuaciones ──", "── Meilleurs scores ──", "── Bestenlisten ──");
         addTranslation(en, es, fr, de, "Snake play again", "▶  Play Again", "▶  Jugar de nuevo", "▶  Rejouer", "▶  Nochmal spielen");
+        addTranslation(en, es, fr, de, "Snake settings", "Snake Settings", "Ajustes de Snake", "Paramètres de Snake", "Snake-Einstellungen");
+        addTranslation(en, es, fr, de, "Controls", "Controls", "Controles", "Commandes", "Steuerung");
+        addTranslation(en, es, fr, de, "Arrow keys", "Arrow keys", "Teclas de flecha", "Flèches directionnelles", "Pfeiltasten");
+        addTranslation(en, es, fr, de, "Board color", "Board color", "Color del tablero", "Couleur du plateau", "Spielfeldfarbe");
+        addTranslation(en, es, fr, de, "Snake color", "Snake color", "Color de la serpiente", "Couleur du serpent", "Schlangenfarbe");
+        addTranslation(en, es, fr, de, "Back", "Back", "Volver", "Retour", "Zurück");
 
         result.put(Language.ENGLISH, en);
         result.put(Language.SPANISH, es);
@@ -478,6 +498,33 @@ public class HyOS extends Application {
         primaryStage.setFullScreenExitHint("");
         primaryStage.setFullScreen(true);
         primaryStage.show();
+        try {
+            loadSavedPaintings();
+        } catch (IOException ex) {
+            new Alert(Alert.AlertType.ERROR,
+                    "Could not load saved drawings: " + ex.getMessage()).show();
+        }
+    }
+
+    private Path getPaintingsDirectory() {
+        return Path.of(System.getProperty("user.home"), ".hyos", "files");
+    }
+
+    private void loadSavedPaintings() throws IOException {
+        Path directory = getPaintingsDirectory();
+        if (!Files.isDirectory(directory))
+            return;
+
+        try (var files = Files.list(directory)) {
+            files.filter(Files::isRegularFile)
+                    .map(path -> path.getFileName().toString())
+                    .filter(filename -> filename.toLowerCase().endsWith(".png"))
+                    .sorted()
+                    .forEach(filename -> {
+                        if (!virtualDisk.contains(filename))
+                            virtualDisk.add(filename);
+                    });
+        }
     }
 
     private void refreshLauncher() {
@@ -750,6 +797,9 @@ public class HyOS extends Application {
     // ── Snake ────────────────────────────────────────────────────────────────────
     // High-score list persisted for the session
     private final List<Integer> snakeHighScores = new ArrayList<>();
+    private boolean snakeArrowKeys = false;
+    private Color snakeBoardColor = Color.web("#0a0a0a");
+    private Color snakeBodyColor = Color.web("#22c55e");
 
     private Node createSnakeGame() {
         final int CELL = 25;
@@ -772,7 +822,7 @@ public class HyOS extends Application {
         final int[] score = { 0 };
         // 0 = playing, 1 = game over, 2 = win
         final int[] state = { 0 };
-        final AnimationTimer[] timerRef = { null };
+        final boolean[] scoreRecorded = { false };
 
         // ── StackPane: canvas + overlay ──────────────────────────────────
         StackPane gamePane = new StackPane(canvas);
@@ -820,19 +870,24 @@ public class HyOS extends Application {
             nextDir[0] = "RIGHT";
             dirChangedThisTick[0] = false;
             state[0] = 0;
+            scoreRecorded[0] = false;
             placeFood.run();
             scoreLabel.setText(tr("Score: ") + "0");
             scoreLabel.getProperties().put("hyos.score", 0);
             overlay.setVisible(false);
-            canvas.requestFocus();
+            Platform.runLater(canvas::requestFocus);
         };
         resetRef[0].run(); // initialise
 
         // ── Helper: show end-screen overlay ───────────────────────────
-        Runnable showOverlay = () -> {
-            // Record score
-            snakeHighScores.add(score[0]);
-            snakeHighScores.sort((a, b) -> b - a);
+        Runnable[] showOverlayRef = { null };
+        Runnable[] showSettingsRef = { null };
+        showOverlayRef[0] = () -> {
+            if (!scoreRecorded[0]) {
+                snakeHighScores.add(score[0]);
+                snakeHighScores.sort((a, b) -> b - a);
+                scoreRecorded[0] = true;
+            }
 
             overlay.getChildren().clear();
 
@@ -866,7 +921,65 @@ public class HyOS extends Application {
                     + "-fx-font-size: 16; -fx-font-weight: bold; -fx-background-radius: 8; -fx-padding: 10 28;");
             restart.setOnAction(ev -> resetRef[0].run());
 
-            overlay.getChildren().addAll(title, finalScore, hsBox, restart);
+            Button settings = new Button(tr("Settings"));
+            settings.setStyle("-fx-background-color: #334155; -fx-text-fill: white; "
+                    + "-fx-font-size: 15; -fx-background-radius: 8; -fx-padding: 9 24;");
+            settings.setOnAction(ev -> showSettingsRef[0].run());
+
+            overlay.getChildren().addAll(title, finalScore, hsBox, restart, settings);
+            overlay.setVisible(true);
+            applyTextScale(overlay);
+        };
+
+        showSettingsRef[0] = () -> {
+            overlay.getChildren().clear();
+
+            Label title = new Label(tr("Snake settings"));
+            title.setStyle("-fx-text-fill: white; -fx-font-size: 28; -fx-font-weight: bold; "
+                    + "-fx-font-family: monospace;");
+
+            Label controlsLabel = new Label(tr("Controls"));
+            controlsLabel.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 16; "
+                    + "-fx-font-weight: bold;");
+            ToggleGroup controls = new ToggleGroup();
+            RadioButton wasd = new RadioButton("WASD");
+            RadioButton arrows = new RadioButton(tr("Arrow keys"));
+            wasd.setToggleGroup(controls);
+            arrows.setToggleGroup(controls);
+            wasd.setSelected(!snakeArrowKeys);
+            arrows.setSelected(snakeArrowKeys);
+            for (RadioButton option : List.of(wasd, arrows))
+                option.setStyle("-fx-text-fill: white; -fx-font-size: 14;");
+            wasd.setOnAction(ev -> snakeArrowKeys = false);
+            arrows.setOnAction(ev -> snakeArrowKeys = true);
+            VBox controlsGroup = new VBox(8, controlsLabel, wasd, arrows);
+            controlsGroup.setAlignment(Pos.CENTER_LEFT);
+
+            Label boardLabel = new Label(tr("Board color"));
+            boardLabel.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 16; "
+                    + "-fx-font-weight: bold;");
+            ColorPicker boardPicker = new ColorPicker(snakeBoardColor);
+            boardPicker.setOnAction(ev -> snakeBoardColor = boardPicker.getValue());
+            VBox boardGroup = new VBox(8, boardLabel, boardPicker);
+            boardGroup.setAlignment(Pos.CENTER_LEFT);
+
+            Label snakeLabel = new Label(tr("Snake color"));
+            snakeLabel.setStyle("-fx-text-fill: #cbd5e1; -fx-font-size: 16; "
+                    + "-fx-font-weight: bold;");
+            ColorPicker snakePicker = new ColorPicker(snakeBodyColor);
+            snakePicker.setOnAction(ev -> snakeBodyColor = snakePicker.getValue());
+            VBox snakeGroup = new VBox(8, snakeLabel, snakePicker);
+            snakeGroup.setAlignment(Pos.CENTER_LEFT);
+
+            Button back = new Button(tr("Back"));
+            back.setStyle("-fx-background-color: #334155; -fx-text-fill: white; "
+                    + "-fx-font-size: 15; -fx-background-radius: 8; -fx-padding: 9 24;");
+            back.setOnAction(ev -> showOverlayRef[0].run());
+
+            VBox settingsPage = new VBox(16, title, controlsGroup, boardGroup, snakeGroup, back);
+            settingsPage.setAlignment(Pos.CENTER);
+            settingsPage.setMaxWidth(280);
+            overlay.getChildren().add(settingsPage);
             overlay.setVisible(true);
             applyTextScale(overlay);
         };
@@ -877,19 +990,25 @@ public class HyOS extends Application {
         // the snake can never reverse into itself via rapid double-tap.
         canvas.setFocusTraversable(true);
         gamePane.setOnMouseClicked(e -> canvas.requestFocus());
-        canvas.setOnKeyPressed(e -> {
+        gamePane.addEventFilter(KeyEvent.KEY_PRESSED, e -> {
             if (state[0] != 0)
                 return;
             KeyCode k = e.getCode();
             String cur = dir[0];
             String want = null;
-            if (k == KeyCode.W && !cur.equals("DOWN"))
+            KeyCode up = snakeArrowKeys ? KeyCode.UP : KeyCode.W;
+            KeyCode down = snakeArrowKeys ? KeyCode.DOWN : KeyCode.S;
+            KeyCode left = snakeArrowKeys ? KeyCode.LEFT : KeyCode.A;
+            KeyCode right = snakeArrowKeys ? KeyCode.RIGHT : KeyCode.D;
+            if (k == up || k == down || k == left || k == right)
+                e.consume();
+            if (k == up && !cur.equals("DOWN"))
                 want = "UP";
-            if (k == KeyCode.S && !cur.equals("UP"))
+            if (k == down && !cur.equals("UP"))
                 want = "DOWN";
-            if (k == KeyCode.A && !cur.equals("RIGHT"))
+            if (k == left && !cur.equals("RIGHT"))
                 want = "LEFT";
-            if (k == KeyCode.D && !cur.equals("LEFT"))
+            if (k == right && !cur.equals("LEFT"))
                 want = "RIGHT";
             if (want != null && !dirChangedThisTick[0]) {
                 nextDir[0] = want;
@@ -960,9 +1079,10 @@ public class HyOS extends Application {
 
                 // ── Draw ────────────────────────────────────────────────
                 // Grid background
-                gc.setFill(Color.web("#0a0a0a"));
+                gc.setFill(snakeBoardColor);
                 gc.fillRect(0, 0, W, H);
-                gc.setStroke(Color.web("#1a1a1a"));
+                gc.setStroke(snakeBoardColor.getBrightness() > 0.55
+                        ? snakeBoardColor.darker() : snakeBoardColor.brighter());
                 gc.setLineWidth(0.5);
                 for (int col = 0; col < COLS; col++)
                     gc.strokeLine(col * CELL, 0, col * CELL, H);
@@ -975,12 +1095,11 @@ public class HyOS extends Application {
                 gc.fillOval(food[0] * CELL + pulse / 2, food[1] * CELL + pulse / 2,
                         CELL - pulse, CELL - pulse);
 
-                // Snake body (gradient green → teal head)
+                // Lighten the selected color slightly for the snake's head.
                 for (int i = snake.size() - 1; i >= 0; i--) {
                     int[] p = snake.get(i);
                     double t = 1.0 - (double) i / snake.size();
-                    // interpolate lime → teal
-                    Color c = Color.color(0, 0.55 + 0.45 * t, 0.3 + 0.5 * t);
+                    Color c = snakeBodyColor.interpolate(Color.WHITE, 0.22 * t);
                     gc.setFill(c);
                     int margin = (i == 0) ? 1 : 2;
                     gc.fillRoundRect(p[0] * CELL + margin, p[1] * CELL + margin,
@@ -989,10 +1108,9 @@ public class HyOS extends Application {
 
                 // Show overlay if game ended this tick
                 if (state[0] != 0)
-                    showOverlay.run();
+                    showOverlayRef[0].run();
             }
         };
-        timerRef[0] = timer;
         timer.start();
 
         // Request focus once the scene is attached
@@ -1182,6 +1300,8 @@ public class HyOS extends Application {
     private Node createPaintApp() {
         Canvas canvas = new Canvas(800, 550);
         GraphicsContext gc = canvas.getGraphicsContext2D();
+        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        gc.setLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
 
         // White background
         gc.setFill(Color.WHITE);
@@ -1190,6 +1310,9 @@ public class HyOS extends Application {
         // State
         final Color[] brushColor = { Color.BLACK };
         final double[] brushSize = { 5 };
+        final String[] brushMode = { "Pencil" };
+        final double[] startX = { 0 }, startY = { 0 };
+        final double[] previousX = { 0 }, previousY = { 0 };
 
         // ── Color palette ────────────────────────────────────────────────────
         String[] colorHex = {
@@ -1197,6 +1320,12 @@ public class HyOS extends Application {
                 "#eab308", "#22c55e", "#3b82f6", "#8b5cf6",
                 "#ec4899", "#06b6d4", "#a16207", "#6b7280"
         };
+        ComboBox<String> brushPicker = new ComboBox<>();
+        brushPicker.getItems().addAll("Pencil", "Marker", "Spray", "Line",
+                "Rectangle", "Ellipse", "Eraser");
+        brushPicker.setValue(brushMode[0]);
+        brushPicker.setPrefWidth(115);
+        brushPicker.setOnAction(e -> brushMode[0] = brushPicker.getValue());
 
         HBox palette = new HBox(6);
         palette.setPadding(new Insets(6, 10, 6, 10));
@@ -1224,6 +1353,10 @@ public class HyOS extends Application {
             dot.setOnMouseClicked(e -> {
                 brushColor[0] = Color.web(hex);
                 selected.setFill(brushColor[0]);
+                if (brushMode[0].equals("Eraser")) {
+                    brushMode[0] = "Pencil";
+                    brushPicker.setValue("Pencil");
+                }
             });
             dot.hoverProperty().addListener((obs, oldV, newV) -> dot.setStrokeWidth(newV ? 3 : 1.5));
             palette.getChildren().add(dot);
@@ -1241,15 +1374,46 @@ public class HyOS extends Application {
         sizeSlider.valueProperty().addListener((obs, o, n) -> brushSize[0] = n.doubleValue());
         palette.getChildren().addAll(sizeLabel, sizeSlider);
 
+        palette.getChildren().add(brushPicker);
+
         // Eraser button
         Button eraser = new Button();
         setTranslatedText(eraser, "Paint Eraser");
         eraser.setOnAction(e -> {
             brushColor[0] = Color.WHITE;
             selected.setFill(Color.WHITE);
+            brushMode[0] = "Eraser";
+            brushPicker.setValue("Eraser");
         });
         palette.getChildren().add(eraser);
 
+        Button save = new Button("Save to Files");
+        Label saveStatus = new Label();
+        saveStatus.setStyle("-fx-text-fill: #166534; -fx-font-size: 11;");
+        save.setOnAction(e -> {
+            try {
+                WritableImage image = new WritableImage((int) canvas.getWidth(), (int) canvas.getHeight());
+                canvas.snapshot(null, image);
+                Path directory = getPaintingsDirectory();
+                Files.createDirectories(directory);
+
+                long timestamp = System.currentTimeMillis();
+                String filename = "drawing_" + timestamp + ".png";
+                int suffix = 1;
+                Path destination = directory.resolve(filename);
+                while (virtualDisk.contains(filename) || Files.exists(destination)) {
+                    filename = "drawing_" + timestamp + "_" + suffix++ + ".png";
+                    destination = directory.resolve(filename);
+                }
+                writePng(image, destination);
+                virtualDisk.add(filename);
+                saveStatus.setStyle("-fx-text-fill: #166534; -fx-font-size: 11;");
+                saveStatus.setText("Saved " + filename);
+            } catch (IOException ex) {
+                saveStatus.setStyle("-fx-text-fill: #dc2626; -fx-font-size: 11;");
+                saveStatus.setText("Save failed: " + ex.getMessage());
+            }
+        });
         // Clear button
         Button clear = new Button();
         setTranslatedText(clear, "Paint Clear");
@@ -1260,24 +1424,133 @@ public class HyOS extends Application {
         palette.getChildren().add(clear);
 
         // ── Drawing ──────────────────────────────────────────────────────────
-        canvas.setOnMouseDragged(e -> {
-            double r = brushSize[0] / 2.0;
-            gc.setFill(brushColor[0]);
-            gc.fillOval(e.getX() - r, e.getY() - r, brushSize[0], brushSize[0]);
-        });
         canvas.setOnMousePressed(e -> {
-            double r = brushSize[0] / 2.0;
-            gc.setFill(brushColor[0]);
-            gc.fillOval(e.getX() - r, e.getY() - r, brushSize[0], brushSize[0]);
+            startX[0] = previousX[0] = e.getX();
+            startY[0] = previousY[0] = e.getY();
+            if (brushMode[0].equals("Pencil") || brushMode[0].equals("Marker")
+                    || brushMode[0].equals("Eraser")) {
+                drawPaintStroke(gc, brushMode[0], brushColor[0], brushSize[0],
+                        previousX[0], previousY[0], previousX[0], previousY[0]);
+            } else if (brushMode[0].equals("Spray")) {
+                sprayPaint(gc, brushColor[0], brushSize[0], previousX[0], previousY[0]);
+            }
         });
+        canvas.setOnMouseDragged(e -> {
+            if (brushMode[0].equals("Pencil") || brushMode[0].equals("Marker")
+                    || brushMode[0].equals("Eraser")) {
+                drawPaintStroke(gc, brushMode[0], brushColor[0], brushSize[0],
+                        previousX[0], previousY[0], e.getX(), e.getY());
+            } else if (brushMode[0].equals("Spray")) {
+                sprayPaint(gc, brushColor[0], brushSize[0], e.getX(), e.getY());
+            }
+            previousX[0] = e.getX();
+            previousY[0] = e.getY();
+        });
+        canvas.setOnMouseReleased(e -> {
+            gc.setStroke(brushColor[0]);
+            gc.setLineWidth(brushSize[0]);
+            if (brushMode[0].equals("Line")) {
+                gc.strokeLine(startX[0], startY[0], e.getX(), e.getY());
+            } else if (brushMode[0].equals("Rectangle")) {
+                gc.strokeRect(Math.min(startX[0], e.getX()), Math.min(startY[0], e.getY()),
+                        Math.abs(e.getX() - startX[0]), Math.abs(e.getY() - startY[0]));
+            } else if (brushMode[0].equals("Ellipse")) {
+                gc.strokeOval(Math.min(startX[0], e.getX()), Math.min(startY[0], e.getY()),
+                        Math.abs(e.getX() - startX[0]), Math.abs(e.getY() - startY[0]));
+            }
+        });
+
+        ScrollPane paletteScroll = new ScrollPane(palette);
+        paletteScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        paletteScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        paletteScroll.setFitToHeight(true);
+        paletteScroll.setPrefViewportHeight(52);
+        paletteScroll.setMinHeight(52);
 
         ScrollPane scroll = new ScrollPane(canvas);
         scroll.setFitToWidth(false);
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        VBox root = new VBox(palette, scroll);
+        HBox saveRow = new HBox(8, save, saveStatus);
+        saveRow.setAlignment(Pos.CENTER_LEFT);
+        saveRow.setPadding(new Insets(4, 10, 4, 10));
+
+        VBox root = new VBox(paletteScroll, saveRow, scroll);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         return root;
+    }
+
+    private void drawPaintStroke(GraphicsContext gc, String mode, Color color, double size,
+            double fromX, double fromY, double toX, double toY) {
+        gc.setStroke(color);
+        gc.setLineWidth(mode.equals("Marker") ? size * 2 : size);
+        gc.setGlobalAlpha(mode.equals("Marker") ? 0.35 : 1);
+        gc.strokeLine(fromX, fromY, toX, toY);
+        gc.setGlobalAlpha(1);
+    }
+
+    private void sprayPaint(GraphicsContext gc, Color color, double size, double x, double y) {
+        Random random = new Random();
+        gc.setFill(color);
+        double radius = size * 1.5;
+        int dotCount = Math.max(12, (int) size * 2);
+        for (int i = 0; i < dotCount; i++) {
+            double dx = (random.nextDouble() * 2 - 1) * radius;
+            double dy = (random.nextDouble() * 2 - 1) * radius;
+            if (dx * dx + dy * dy <= radius * radius) {
+                double dotSize = 1 + random.nextDouble() * 1.5;
+                gc.fillOval(x + dx, y + dy, dotSize, dotSize);
+            }
+        }
+    }
+
+    private void writePng(WritableImage image, Path destination) throws IOException {
+        int width = (int) image.getWidth();
+        int height = (int) image.getHeight();
+        try (DataOutputStream output = new DataOutputStream(Files.newOutputStream(destination))) {
+            output.write(new byte[] { (byte) 137, 80, 78, 71, 13, 10, 26, 10 });
+
+            ByteArrayOutputStream headerBytes = new ByteArrayOutputStream();
+            try (DataOutputStream header = new DataOutputStream(headerBytes)) {
+                header.writeInt(width);
+                header.writeInt(height);
+                header.writeByte(8);
+                header.writeByte(6);
+                header.writeByte(0);
+                header.writeByte(0);
+                header.writeByte(0);
+            }
+            writePngChunk(output, "IHDR", headerBytes.toByteArray());
+
+            ByteArrayOutputStream compressedBytes = new ByteArrayOutputStream();
+            try (DataOutputStream pixels = new DataOutputStream(
+                    new DeflaterOutputStream(compressedBytes))) {
+                var reader = image.getPixelReader();
+                for (int y = 0; y < height; y++) {
+                    pixels.writeByte(0);
+                    for (int x = 0; x < width; x++) {
+                        int argb = reader.getArgb(x, y);
+                        pixels.writeByte((argb >> 16) & 0xff);
+                        pixels.writeByte((argb >> 8) & 0xff);
+                        pixels.writeByte(argb & 0xff);
+                        pixels.writeByte((argb >>> 24) & 0xff);
+                    }
+                }
+            }
+            writePngChunk(output, "IDAT", compressedBytes.toByteArray());
+            writePngChunk(output, "IEND", new byte[0]);
+        }
+    }
+
+    private void writePngChunk(DataOutputStream output, String type, byte[] data) throws IOException {
+        byte[] typeBytes = type.getBytes(StandardCharsets.US_ASCII);
+        CRC32 crc = new CRC32();
+        crc.update(typeBytes);
+        crc.update(data);
+        output.writeInt(data.length);
+        output.write(typeBytes);
+        output.write(data);
+        output.writeInt((int) crc.getValue());
     }
 
     // ── Notepad with Save ────────────────────────────────────────────────────────
@@ -1408,7 +1681,7 @@ public class HyOS extends Application {
         hint.setStyle("-fx-text-fill: #475569; -fx-font-size: 11; -fx-padding: 6 10;");
 
         ListView<String> lv = new ListView<>();
-        lv.getItems().addAll(virtualDisk);
+        lv.setItems(virtualDisk);
         lv.setStyle("-fx-control-inner-background: #1e293b; -fx-text-fill: #38bdf8;");
         VBox.setVgrow(lv, Priority.ALWAYS);
 
@@ -1449,12 +1722,33 @@ public class HyOS extends Application {
             return tr("Temporary file  •  Cache");
         if (filename.endsWith(".txt"))
             return tr("Plain text  •  Editable");
+        if (filename.endsWith(".png"))
+            return tr("Image  •  PNG");
         return tr("File");
     }
 
     /** Decides how to open a file based on its extension */
     private void openFile(String filename) {
-        if (filename.endsWith(".txt")) {
+        if (filename.endsWith(".png")) {
+            Path imagePath = getPaintingsDirectory().resolve(filename);
+            if (!Files.isRegularFile(imagePath)) {
+                new Alert(Alert.AlertType.ERROR, "Image file is missing: " + filename).show();
+                return;
+            }
+            Image savedImage = new Image(imagePath.toUri().toString(), false);
+            if (savedImage.isError()) {
+                new Alert(Alert.AlertType.ERROR, "Could not open image: " + filename).show();
+                return;
+            }
+            ImageView image = new ImageView(savedImage);
+            image.setPreserveRatio(true);
+            image.setFitWidth(800);
+            image.setFitHeight(550);
+            StackPane imagePane = new StackPane(image);
+            imagePane.setStyle("-fx-background-color: #e2e8f0;");
+            spawnWindow(filename, imagePane);
+
+        } else if (filename.endsWith(".txt")) {
             // Load saved content (empty string if never saved via notepad)
             String content = virtualDiskContents.getOrDefault(filename, "");
             spawnWindow("📝 " + filename, createNotepadFor(filename, content));
