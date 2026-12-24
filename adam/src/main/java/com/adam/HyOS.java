@@ -46,6 +46,8 @@ import java.nio.file.Path;
 import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.net.URLEncoder;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Collections;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -67,6 +69,7 @@ public class HyOS extends Application {
     private static final String STORE_STATUS_PROPERTY = "hyos.storeStatus";
     private static final String DESKTOP_ICON_PROPERTY = "hyos.desktopIcon";
     private static final String DESKTOP_ICON_OPTIONS_PROPERTY = "hyos.desktopIconOptions";
+    private static final String LAUNCHER_NAME_PROPERTY = "hyos.launcherName";
     private static final String TERMINAL_PROPERTY = "hyos.terminal";
     private static final String TERMINAL_BANNER_PROPERTY = "hyos.terminalBanner";
     private static final String SAVED_FILENAME_PROPERTY = "hyos.savedFilename";
@@ -77,12 +80,19 @@ public class HyOS extends Application {
     private Pane desktop;
     private StackPane root;
     private HBox dock;
+    private HBox dockItems;
     private ScrollPane dockScroll;
     private VBox loginScreen;
     private Label loginTitle;
     private PasswordField loginPassword;
     private Button loginButton;
-    private Label systemClock;
+    private Button systemClock;
+    private ZoneId clockTimeZone = ZoneId.systemDefault();
+    private javafx.animation.Timeline clockTimeline;
+    private javafx.animation.Timeline focusTimeline;
+    private Label dateTimeDetails;
+    private Label focusTimerDisplay;
+    private long focusSecondsRemaining;
 
     private boolean isRoot = false;
     private String currentUser = "admin";
@@ -92,6 +102,7 @@ public class HyOS extends Application {
 
     private final Set<String> installedApps = new HashSet<>();
     private final Set<String> desktopIconApps = new HashSet<>(List.of("Terminal", "Browser", "Files"));
+    private final List<HyWindow> appWindows = new ArrayList<>();
     private String loginPasswordValue = "admin";
 
     private static final List<String> BUILT_IN_DESKTOP_APPS = List.of(
@@ -116,6 +127,7 @@ public class HyOS extends Application {
     private double textScale = 1.0;
     private boolean highContrast = false;
     private boolean reducedMotion = false;
+    private boolean performanceMode = false;
 
     private final Map<Language, Map<String, String>> translations = createTranslations();
 
@@ -162,6 +174,9 @@ public class HyOS extends Application {
         en.put("Desktop icons", "Desktop icons");
         en.put("Desktop icons help", "Choose which apps appear on the desktop.");
         en.put("Accessibility", "Accessibility");
+        en.put("Performance", "Performance");
+        en.put("Performance help", "Reduce visual effects by disabling window shadows for smoother performance.");
+        en.put("Performance mode", "Performance mode");
         en.put("Text size", "Text size");
         en.put("High contrast", "High contrast");
         en.put("Reduce motion", "Reduce motion");
@@ -185,6 +200,9 @@ public class HyOS extends Application {
         es.put("Desktop icons", "Iconos del escritorio");
         es.put("Desktop icons help", "Elige qué aplicaciones aparecen en el escritorio.");
         es.put("Accessibility", "Accesibilidad");
+        es.put("Performance", "Rendimiento");
+        es.put("Performance help", "Reduce los efectos visuales desactivando las sombras de las ventanas para mejorar el rendimiento.");
+        es.put("Performance mode", "Modo de rendimiento");
         es.put("Text size", "Tamano del texto");
         es.put("High contrast", "Alto contraste");
         es.put("Reduce motion", "Reducir movimiento");
@@ -208,6 +226,9 @@ public class HyOS extends Application {
         fr.put("Desktop icons", "Icônes du bureau");
         fr.put("Desktop icons help", "Choisissez les applications affichées sur le bureau.");
         fr.put("Accessibility", "Accessibilite");
+        fr.put("Performance", "Performances");
+        fr.put("Performance help", "Réduisez les effets visuels en désactivant les ombres des fenêtres pour améliorer les performances.");
+        fr.put("Performance mode", "Mode performances");
         fr.put("Text size", "Taille du texte");
         fr.put("High contrast", "Contraste eleve");
         fr.put("Reduce motion", "Reduire les animations");
@@ -231,6 +252,9 @@ public class HyOS extends Application {
         de.put("Desktop icons", "Desktop-Symbole");
         de.put("Desktop icons help", "Wähle die Apps aus, die auf dem Desktop angezeigt werden.");
         de.put("Accessibility", "Barrierefreiheit");
+        de.put("Performance", "Leistung");
+        de.put("Performance help", "Reduziere visuelle Effekte durch deaktivierte Fensterschatten für eine bessere Leistung.");
+        de.put("Performance mode", "Leistungsmodus");
         de.put("Text size", "Textgröße");
         de.put("High contrast", "Hoher Kontrast");
         de.put("Reduce motion", "Bewegung reduzieren");
@@ -273,11 +297,14 @@ public class HyOS extends Application {
         addTranslation(en, es, fr, de, "Type 'help' for available commands.", "Type 'help' for available commands.",
                 "Escribe 'help' para ver los comandos disponibles.", "Tapez 'help' pour afficher les commandes disponibles.",
                 "Gib 'help' ein, um verfügbare Befehle anzuzeigen.");
-        addTranslation(en, es, fr, de, "Commands: help, sudo su\nLocked: ls, neofetch, clear, open [app], sudo rm -rf /",
-                "Commands: help, sudo su\nLocked: ls, neofetch, clear, open [app], sudo rm -rf /",
-                "Comandos: help, sudo su\nBloqueados: ls, neofetch, clear, open [app], sudo rm -rf /",
-                "Commandes : help, sudo su\nVerrouillées : ls, neofetch, clear, open [app], sudo rm -rf /",
-                "Befehle: help, sudo su\nGesperrt: ls, neofetch, clear, open [app], sudo rm -rf /");
+        addTranslation(en, es, fr, de, "Commands: help, ls, pwd, whoami, date, apps, open [app], clear, sudo su, neofetch",
+                "Commands: help, ls, pwd, whoami, date, apps, open [app], clear, sudo su, neofetch",
+                "Comandos: help, ls, pwd, whoami, date, apps, open [app], clear, sudo su, neofetch",
+                "Commandes : help, ls, pwd, whoami, date, apps, open [app], clear, sudo su, neofetch",
+                "Befehle: help, ls, pwd, whoami, date, apps, open [app], clear, sudo su, neofetch");
+        addTranslation(en, es, fr, de, "App not found or not installed: ", "App not found or not installed: ",
+                "Aplicacion no encontrada o no instalada: ", "Application introuvable ou non installée : ",
+                "App nicht gefunden oder nicht installiert: ");
         addTranslation(en, es, fr, de, "SUPERUSER PRIVILEGES ENABLED.", "SUPERUSER PRIVILEGES ENABLED.",
                 "PRIVILEGIOS DE SUPERUSUARIO ACTIVADOS.", "PRIVILÈGES SUPERUTILISATEUR ACTIVÉS.", "SUPERUSER-RECHTE AKTIVIERT.");
         addTranslation(en, es, fr, de, "Access Denied: You must be root. Type 'sudo su'.", "Access Denied: You must be root. Type 'sudo su'.",
@@ -367,12 +394,19 @@ public class HyOS extends Application {
             desktop.setStyle("-fx-background-color: #000000;");
             dock.setStyle("-fx-background-color: #111111; -fx-background-radius: 20;"
                     + "-fx-border-color: #ffffff; -fx-border-width: 2;");
-            systemClock.setStyle("-fx-text-fill: #ffff00; -fx-font-family: monospace;"
-                    + "-fx-font-weight: bold; -fx-font-size: " + (12 * textScale) + "px;");
+            systemClock.setStyle("-fx-background-color: transparent; -fx-text-fill: #ffff00;"
+                    + "-fx-font-family: monospace; -fx-font-weight: bold; -fx-font-size: "
+                    + (12 * textScale) + "px; -fx-padding: 0 10;");
         } else {
             applyTheme(currentTheme);
         }
         applyTextScale(root);
+    }
+
+    private void applyWindowVisualEffects() {
+        for (HyWindow window : appWindows) {
+            window.updateVisualEffects();
+        }
     }
 
     private void applyTextScale(Node node) {
@@ -462,8 +496,8 @@ public class HyOS extends Application {
         desktop.setStyle("-fx-background-color: " + t.bg + ";");
         dock.setStyle("-fx-background-color: " + t.surface
                 + "; -fx-background-radius: 20; -fx-border-color: " + t.border + ";");
-        systemClock.setStyle("-fx-text-fill: " + t.accent
-                + "; -fx-font-family: monospace; -fx-font-weight: bold;");
+        systemClock.setStyle("-fx-background-color: transparent; -fx-text-fill: " + t.accent
+                + "; -fx-font-family: monospace; -fx-font-weight: bold; -fx-padding: 0 10;");
         root.setStyle("-fx-background-color: " + t.bg + ";");
         applyTextScale(root);
     }
@@ -477,7 +511,7 @@ public class HyOS extends Application {
         desktop = new Pane();
         desktop.setVisible(true);
 
-        dock = new HBox(5);
+        dock = new HBox(8);
         dock.setAlignment(Pos.CENTER);
         dock.setPadding(new Insets(8, 15, 8, 15));
         dock.setStyle(
@@ -487,24 +521,33 @@ public class HyOS extends Application {
         dock.setPrefWidth(Double.MAX_VALUE);
         dock.setVisible(true);
 
-        dockScroll = new ScrollPane(dock);
+        dockItems = new HBox(5);
+        dockItems.setAlignment(Pos.CENTER_LEFT);
+        dockScroll = new ScrollPane(dockItems);
         dockScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         dockScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         dockScroll.setFitToHeight(true);
         dockScroll.setPannable(true);
+        dockScroll.setMinWidth(0);
         dockScroll.setStyle("-fx-background-color: transparent; -fx-border-color: transparent; -fx-background: transparent;");
+        HBox.setHgrow(dockScroll, Priority.ALWAYS);
 
-        systemClock = new Label();
-        systemClock.setStyle("-fx-text-fill: #38bdf8; -fx-font-family: monospace; -fx-font-weight: bold; -fx-font-size: 12; -fx-padding: 0 10;");
+        systemClock = new Button();
+        systemClock.setTooltip(new Tooltip("Date, time zone, and focus timer"));
+        systemClock.setOnAction(event -> showClockPanel());
+        systemClock.setStyle("-fx-background-color: transparent; -fx-text-fill: #38bdf8;"
+                + " -fx-font-family: monospace; -fx-font-weight: bold; -fx-font-size: 12;"
+                + " -fx-padding: 0 10;");
+        dock.getChildren().addAll(dockScroll, systemClock);
         startClockUpdate();
 
         refreshLauncher();
         createLoginScreen();
         updateDesktopIcons();
 
-        VBox mainLayout = new VBox(desktop, dockScroll);
+        VBox mainLayout = new VBox(desktop, dock);
         VBox.setVgrow(desktop, Priority.ALWAYS);
-        StackPane.setMargin(dockScroll, new Insets(0, 0, 15, 0));
+        StackPane.setMargin(dock, new Insets(0, 0, 15, 0));
 
         root.getChildren().addAll(mainLayout, loginScreen);
 
@@ -545,8 +588,8 @@ public class HyOS extends Application {
     }
 
     private void refreshLauncher() {
-        dock.getChildren().clear();
-        dock.getChildren().addAll(
+        dockItems.getChildren().clear();
+        dockItems.getChildren().addAll(
                 createStartButton(),
                 createLauncher("🐚", tr("Terminal"), () -> spawnWindow(tr("Terminal"), createTerminal())),
                 createLauncher("🌐", tr("Browser"),
@@ -557,14 +600,10 @@ public class HyOS extends Application {
                 createLauncher("🛒", tr("Store"), () -> spawnWindow(tr("Store"), createAppStore())));
 
         for (String appId : installedApps) {
-            dock.getChildren().add(createLauncher(getAppIcon(appId), getLocalizedAppName(appId),
+            dockItems.getChildren().add(createLauncher(getAppIcon(appId), getLocalizedAppName(appId),
                     () -> launchInstalledApp(appId)));
         }
-        
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        dock.getChildren().add(spacer);
-        dock.getChildren().add(systemClock);
+        updateWindowIndicators();
         updateDesktopIcons();
     }
 
@@ -661,33 +700,50 @@ public class HyOS extends Application {
                 ta.appendText("\n");
 
                 if (input.equals("help")) {
-                    ta.appendText(tr("Commands: help, sudo su\nLocked: ls, neofetch, clear, open [app], sudo rm -rf /"));
+                    ta.appendText(tr("Commands: help, ls, pwd, whoami, date, apps, open [app], clear, sudo su, neofetch"));
                 } else if (input.equals("sudo su")) {
                     isRoot = true;
                     ta.setStyle("-fx-control-inner-background: #1a0000; -fx-text-fill: #ef4444;");
                     applyTextScaleToUpdatedStyle(ta);
                     ta.appendText(tr("SUPERUSER PRIVILEGES ENABLED."));
-                } else if (!isRoot) {
-                    ta.appendText(tr("Access Denied: You must be root. Type 'sudo su'."));
+                } else if (input.equals("clear")) {
+                    ta.setText(isRoot ? "root@hyos:# " : currentUser + "@hyos:~$ ");
+                    e.consume();
+                    return;
+                } else if (input.equals("ls")) {
+                    ta.appendText(virtualDisk.isEmpty() ? "fs error: empty" : String.join("  ", virtualDisk));
+                } else if (input.equals("pwd")) {
+                    ta.appendText(isRoot ? "/root" : "/home/" + currentUser);
+                } else if (input.equals("whoami")) {
+                    ta.appendText(isRoot ? "root" : currentUser);
+                } else if (input.equals("date")) {
+                    ta.appendText(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+                } else if (input.equals("apps")) {
+                    List<String> availableApps = getDesktopAppChoices().stream()
+                            .filter(appId -> !STORE_APP_IDS.contains(appId) || installedApps.contains(appId))
+                            .map(this::getDesktopAppName)
+                            .toList();
+                    ta.appendText(String.join(", ", availableApps));
+                } else if (input.startsWith("open ")) {
+                    String app = input.substring(5).trim();
+                    if (app.isEmpty() || !handleShellLaunch(app)) {
+                        ta.appendText(tr("App not found or not installed: ") + app);
+                    } else {
+                        ta.appendText(tr("Opened: ") + app);
+                    }
                 } else {
                     if (input.equals("neofetch")) {
                         ta.appendText("      hyOS\n    _______     OS: " + osName
                                 + "\n   /  ___  \\    Kernel: 10.2.0-hy-stable\n  |  /   \\  |   Shell: hyBash\n   \\_______/    Resolution: 1280x800\n");
-                    } else if (input.equals("sudo rm -rf /")) {
+                    } else if (input.equals("sudo rm -rf /") && isRoot) {
                         virtualDisk.clear();
                         ta.setStyle("-fx-control-inner-background: #450a0a; -fx-text-fill: white;");
                         applyTextScaleToUpdatedStyle(ta);
                         ta.appendText("ERASING ROOT... SYSTEM FAILURE IMMINENT.");
                         Platform.runLater(() -> spawnWindow("RECOVERY",
                                 createWebBrowser("https://www.youtube.com")));
-                    } else if (input.startsWith("open ")) {
-                        handleShellLaunch(input.substring(5));
-                    } else if (input.equals("ls")) {
-                        ta.appendText(virtualDisk.isEmpty() ? "fs error: empty" : String.join("  ", virtualDisk));
-                    } else if (input.equals("clear")) {
-                        ta.setText(isRoot ? "root@hyos:# " : currentUser + "@hyos:~$ ");
-                        e.consume();
-                        return;
+                    } else if (input.equals("sudo rm -rf /")) {
+                        ta.appendText(tr("Access Denied: You must be root. Type 'sudo su'."));
                     } else {
                         ta.appendText(tr("sh: unknown command: ") + input);
                     }
@@ -714,33 +770,40 @@ public class HyOS extends Application {
         textArea.getProperties().put(TERMINAL_BANNER_PROPERTY, current);
     }
 
-    private void handleShellLaunch(String app) {
-        if (app.contains("snake"))
-            spawnSnake();
-        else if (app.contains("media"))
-            spawnWindow("hyMedia", createMediaPlayer());
-        else if (app.contains("browser"))
-            spawnWindow("Browser", createWebBrowser("https://www.google.com"));
-        else if (app.contains("paint"))
-            spawnWindow("hyPaint", createPaintApp());
-        else if (app.contains("stat"))
-            spawnWindow("hyStat", createStatsApp());
-        else if (app.contains("theme"))
-            spawnWindow("Theme Picker", createThemeApp());
+    private boolean handleShellLaunch(String app) {
+        String appId = switch (app) {
+            case "terminal", "shell" -> "Terminal";
+            case "browser", "web", "web browser" -> "Browser";
+            case "files", "file manager" -> "Files";
+            case "media", "media player" -> "Media";
+            case "paint", "drawing" -> "Paint";
+            case "store", "app store" -> "Store";
+            case "snake" -> "Snake";
+            case "notepad", "notes" -> "Notepad";
+            case "stat", "stats", "hystat", "system monitor" -> "hyStat";
+            case "theme", "themes", "theme picker" -> "Themes";
+            case "password", "change password" -> "Password";
+            default -> null;
+        };
+        if (appId == null || (STORE_APP_IDS.contains(appId) && !installedApps.contains(appId))) {
+            return false;
+        }
+        launchDesktopApp(appId);
+        return true;
     }
 
     // ── Window chrome ─────────────────────────────────────────────────────────
     class HyWindow extends VBox {
+        private final String title;
         private double x = 0, y = 0;
         private double oldX, oldY, oldW, oldH;
         private boolean isMaximized = false;
 
         public HyWindow(String title, Node content) {
+            this.title = title;
             this.setPrefSize(800, 600);
             this.setStyle("-fx-background-color: #1e293b; -fx-border-color: #334155; -fx-background-radius: 12;");
-            if (!reducedMotion) {
-                this.setEffect(new DropShadow(20, Color.BLACK));
-            }
+            updateVisualEffects();
 
             HBox titleBar = new HBox(10);
             titleBar.setStyle(
@@ -758,12 +821,17 @@ public class HyOS extends Application {
             maxBtn.setStyle("-fx-background-color: #334155; -fx-text-fill: white; -fx-font-size: 10;");
             maxBtn.setOnAction(e -> toggleMaximize());
 
+            Button minimizeBtn = new Button("—");
+            minimizeBtn.setTooltip(new Tooltip("Minimize"));
+            minimizeBtn.setStyle("-fx-background-color: #334155; -fx-text-fill: white; -fx-font-size: 10;");
+            minimizeBtn.setOnAction(e -> minimize());
+
             Button closeBtn = new Button("✕");
             closeBtn.setStyle(
                     "-fx-background-color: #ef4444; -fx-text-fill: white; -fx-background-radius: 50; -fx-font-size: 10;");
-            closeBtn.setOnAction(e -> desktop.getChildren().remove(this));
+            closeBtn.setOnAction(e -> close());
 
-            titleBar.getChildren().addAll(l, spacer, maxBtn, closeBtn);
+            titleBar.getChildren().addAll(l, spacer, maxBtn, minimizeBtn, closeBtn);
             titleBar.setOnMousePressed(e -> {
                 x = e.getX();
                 y = e.getY();
@@ -790,6 +858,21 @@ public class HyOS extends Application {
             this.setLayoutX(100 + (new Random().nextInt(50)));
             this.setLayoutY(50 + (new Random().nextInt(50)));
             this.setOnMousePressed(e -> this.toFront());
+        }
+
+        private void updateVisualEffects() {
+            setEffect(performanceMode || reducedMotion ? null : new DropShadow(20, Color.BLACK));
+        }
+
+        private void minimize() {
+            desktop.getChildren().remove(this);
+            updateWindowIndicators();
+        }
+
+        private void close() {
+            desktop.getChildren().remove(this);
+            appWindows.remove(this);
+            updateWindowIndicators();
         }
 
         private void toggleMaximize() {
@@ -1174,8 +1257,9 @@ public class HyOS extends Application {
         btn.setOnAction(e -> {
             if (!installedApps.contains(appId)) {
                 installedApps.add(appId);
-                dock.getChildren().add(1, createLauncher(getAppIcon(appId), getLocalizedAppName(appId), action));
+                dockItems.getChildren().add(createLauncher(getAppIcon(appId), getLocalizedAppName(appId), action));
                 updateStoreButton(btn, appId);
+                updateWindowIndicators();
                 updateDesktopIcons();
                 refreshDesktopIconOptions(desktop);
                 refreshOpenWindows();
@@ -2203,18 +2287,121 @@ public class HyOS extends Application {
     // ── Clock
     // ─────────────────────────────────────────────────────────────────────
     private void startClockUpdate() {
-        Thread t = new Thread(() -> {
-            while (true) {
-                String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-                Platform.runLater(() -> systemClock.setText(time));
-                try {
-                    Thread.sleep(30000);
-                } catch (Exception ignored) {
-                }
+        clockTimeline = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> updateClockDisplay()));
+        clockTimeline.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        clockTimeline.play();
+        updateClockDisplay();
+    }
+
+    private void updateClockDisplay() {
+        ZonedDateTime now = ZonedDateTime.now(clockTimeZone);
+        systemClock.setText(now.format(DateTimeFormatter.ofPattern("HH:mm")));
+        if (dateTimeDetails != null) {
+            dateTimeDetails.setText(now.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy"))
+                    + "\n" + now.format(DateTimeFormatter.ofPattern("h:mm:ss a z")));
+        }
+    }
+
+    private void showClockPanel() {
+        Dialog<Void> dialog = new Dialog<>();
+        dialog.setTitle("Date & time");
+        dialog.initOwner(root.getScene().getWindow());
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+
+        dateTimeDetails = new Label();
+        dateTimeDetails.setStyle("-fx-font-size: 15px; -fx-font-weight: bold;");
+        ComboBox<ZoneId> timeZonePicker = new ComboBox<>();
+        timeZonePicker.getItems().setAll(ZoneId.getAvailableZoneIds().stream()
+                .sorted()
+                .map(ZoneId::of)
+                .toList());
+        timeZonePicker.setValue(clockTimeZone);
+        timeZonePicker.setMaxWidth(Double.MAX_VALUE);
+        timeZonePicker.setOnAction(event -> {
+            clockTimeZone = timeZonePicker.getValue();
+            updateClockDisplay();
+        });
+
+        Spinner<Integer> durationPicker = new Spinner<>(1, 180, 25);
+        durationPicker.setEditable(true);
+        focusTimerDisplay = new Label();
+        focusTimerDisplay.setStyle("-fx-font-family: monospace; -fx-font-size: 20px; -fx-font-weight: bold;");
+        Button startButton = new Button("Start");
+        Button pauseButton = new Button("Pause");
+        Button resetButton = new Button("Reset");
+        startButton.setOnAction(event -> {
+            if (focusSecondsRemaining <= 0) {
+                focusSecondsRemaining = durationPicker.getValue() * 60L;
+            }
+            if (focusTimeline == null) {
+                focusTimeline = new javafx.animation.Timeline(
+                        new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), tick -> {
+                            if (focusSecondsRemaining > 0) {
+                                focusSecondsRemaining--;
+                            }
+                            updateFocusTimerDisplay();
+                            if (focusSecondsRemaining == 0) {
+                                focusTimeline.stop();
+                                new Alert(Alert.AlertType.INFORMATION, "Focus session complete.").show();
+                            }
+                        }));
+                focusTimeline.setCycleCount(javafx.animation.Animation.INDEFINITE);
+            }
+            focusTimeline.play();
+            updateFocusTimerDisplay();
+        });
+        pauseButton.setOnAction(event -> {
+            if (focusTimeline != null) {
+                focusTimeline.pause();
             }
         });
-        t.setDaemon(true);
-        t.start();
+        resetButton.setOnAction(event -> {
+            if (focusTimeline != null) {
+                focusTimeline.stop();
+                focusTimeline = null;
+            }
+            focusSecondsRemaining = 0;
+            focusTimerDisplay.setText(formatTimerDuration(durationPicker.getValue() * 60L));
+        });
+        durationPicker.valueProperty().addListener((observable, oldValue, newValue) -> {
+            if (focusSecondsRemaining == 0 && focusTimerDisplay != null) {
+                focusTimerDisplay.setText(formatTimerDuration(newValue * 60L));
+            }
+        });
+        focusTimerDisplay.setText(formatTimerDuration(
+                focusSecondsRemaining > 0 ? focusSecondsRemaining : durationPicker.getValue() * 60L));
+
+        VBox content = new VBox(10,
+                new Label("Current date and time"),
+                dateTimeDetails,
+                new Label("Time zone"),
+                timeZonePicker,
+                new Separator(),
+                new Label("Focus mode"),
+                new Label("Set a duration in minutes, then start the countdown."),
+                durationPicker,
+                focusTimerDisplay,
+                new HBox(8, startButton, pauseButton, resetButton));
+        content.setPadding(new Insets(10));
+        content.setMinWidth(300);
+        dialog.getDialogPane().setContent(content);
+        dialog.setOnHidden(event -> {
+            dateTimeDetails = null;
+            focusTimerDisplay = null;
+        });
+        updateClockDisplay();
+        dialog.show();
+    }
+
+    private void updateFocusTimerDisplay() {
+        if (focusTimerDisplay != null) {
+            focusTimerDisplay.setText(formatTimerDuration(focusSecondsRemaining));
+        }
+    }
+
+    private String formatTimerDuration(long seconds) {
+        return String.format("%02d:%02d", seconds / 60, seconds % 60);
     }
 
     // ── Browser
@@ -2301,7 +2488,7 @@ public class HyOS extends Application {
 
     // ── Helpers
     // ───────────────────────────────────────────────────────────────────
-    private Button createLauncher(String icon, String name, Runnable action) {
+    private VBox createLauncher(String icon, String name, Runnable action) {
         Button b = new Button(icon);
         b.setPrefWidth(38);
         b.setPrefHeight(38);
@@ -2319,7 +2506,55 @@ public class HyOS extends Application {
                 b.setStyle("-fx-font-size: 18; -fx-background-color: transparent; -fx-cursor: hand; -fx-text-fill: white; -fx-padding: 0; -fx-background-radius: 50; -fx-border-color: transparent; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
             }
         });
-        return b;
+        Rectangle activeBar = new Rectangle(18, 3, Color.web(currentTheme.accent));
+        Circle minimizedDot = new Circle(3, Color.web(currentTheme.accent));
+        activeBar.setVisible(false);
+        minimizedDot.setVisible(false);
+        StackPane indicator = new StackPane(activeBar, minimizedDot);
+        indicator.setMinHeight(5);
+        indicator.setPrefHeight(5);
+        VBox launcher = new VBox(1, b, indicator);
+        launcher.setAlignment(Pos.CENTER);
+        launcher.getProperties().put(LAUNCHER_NAME_PROPERTY, name);
+        return launcher;
+    }
+
+    private void updateWindowIndicators() {
+        if (dockItems == null) {
+            return;
+        }
+
+        for (Node node : dockItems.getChildren()) {
+            if (!(node instanceof VBox launcher)
+                    || !(launcher.getProperties().get(LAUNCHER_NAME_PROPERTY) instanceof String name)
+                    || launcher.getChildren().size() < 2
+                    || !(launcher.getChildren().get(1) instanceof StackPane indicator)) {
+                continue;
+            }
+
+            boolean open = false;
+            boolean minimized = false;
+            for (HyWindow window : appWindows) {
+                if (matchesLauncher(window.title, name)) {
+                    if (desktop.getChildren().contains(window)) {
+                        open = true;
+                    } else {
+                        minimized = true;
+                    }
+                }
+            }
+
+            indicator.getChildren().get(0).setVisible(open);
+            indicator.getChildren().get(1).setVisible(!open && minimized);
+        }
+    }
+
+    private boolean matchesLauncher(String windowTitle, String launcherName) {
+        if (windowTitle.equals(launcherName)) {
+            return true;
+        }
+        return launcherName.equals(tr("Browser"))
+                && (windowTitle.equals("Web Browser") || windowTitle.equals("Browser"));
     }
 
     private Button createStartButton() {
@@ -2399,6 +2634,19 @@ public class HyOS extends Application {
         }
         desktopIconOptions.getProperties().put(DESKTOP_ICON_OPTIONS_PROPERTY, desktopIconCheckboxes);
 
+        Label performanceTitle = new Label(tr("Performance"));
+        performanceTitle.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 15; -fx-font-weight: bold;");
+        Label performanceHelp = new Label(tr("Performance help"));
+        performanceHelp.setWrapText(true);
+        performanceHelp.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        CheckBox performanceModeBox = new CheckBox(tr("Performance mode"));
+        performanceModeBox.setSelected(performanceMode);
+        performanceModeBox.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        performanceModeBox.selectedProperty().addListener((obs, oldValue, enabled) -> {
+            performanceMode = enabled;
+            applyWindowVisualEffects();
+        });
+
         Label accessibilityTitle = new Label(tr("Accessibility"));
         accessibilityTitle.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 15; -fx-font-weight: bold;");
 
@@ -2427,6 +2675,7 @@ public class HyOS extends Application {
         reducedMotionBox.setStyle("-fx-text-fill: " + currentTheme.text + ";");
         reducedMotionBox.selectedProperty().addListener((obs, oldValue, selected) -> {
             reducedMotion = selected;
+            applyWindowVisualEffects();
         });
 
         Button lockBtn = new Button(tr("Lock Screen"));
@@ -2459,6 +2708,9 @@ public class HyOS extends Application {
                 help.setText(tr("Settings help"));
                 desktopIconsTitle.setText(tr("Desktop icons"));
                 desktopIconsHelp.setText(tr("Desktop icons help"));
+                performanceTitle.setText(tr("Performance"));
+                performanceHelp.setText(tr("Performance help"));
+                performanceModeBox.setText(tr("Performance mode"));
                 accessibilityTitle.setText(tr("Accessibility"));
                 textSizeLabel.setText(tr("Text size"));
                 highContrastBox.setText(tr("High contrast"));
@@ -2483,6 +2735,8 @@ public class HyOS extends Application {
                 title, help,
                 desktopIconsTitle, desktopIconsHelp, desktopIconOptions,
                 new Separator(),
+                performanceTitle, performanceHelp, performanceModeBox,
+                new Separator(),
                 accessibilityTitle, textSizeRow, highContrastBox, reducedMotionBox, languageRow,
                 lockBtn);
         return settings;
@@ -2496,10 +2750,15 @@ public class HyOS extends Application {
     }
 
     private void spawnSnake() {
+        if (showExistingWindow("Snake")) {
+            return;
+        }
         HyWindow win = new HyWindow("Snake", createSnakeGame());
+        appWindows.add(win);
         desktop.getChildren().add(win);
         applyTextScale(win);
         win.toFront();
+        updateWindowIndicators();
         // Maximize after layout pass so desktop dimensions are known
         Platform.runLater(() -> {
             win.setLayoutX(0);
@@ -2509,10 +2768,29 @@ public class HyOS extends Application {
     }
 
     private void spawnWindow(String title, Node content) {
+        if (showExistingWindow(title)) {
+            return;
+        }
         HyWindow win = new HyWindow(title, content);
+        appWindows.add(win);
         desktop.getChildren().add(win);
         applyTextScale(win);
         win.toFront();
+        updateWindowIndicators();
+    }
+
+    private boolean showExistingWindow(String title) {
+        for (HyWindow window : appWindows) {
+            if (window.title.equals(title)) {
+                if (!desktop.getChildren().contains(window)) {
+                    desktop.getChildren().add(window);
+                }
+                window.toFront();
+                updateWindowIndicators();
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void main(String[] args) {
