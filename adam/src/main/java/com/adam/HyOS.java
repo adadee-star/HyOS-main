@@ -1940,13 +1940,39 @@ public class HyOS extends Application {
 
         ScrollPane scroll = new ScrollPane(canvas);
         scroll.setFitToWidth(false);
-        VBox.setVgrow(scroll, Priority.ALWAYS);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scroll.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
+        boolean[] resizingCanvas = { false };
+        scroll.viewportBoundsProperty().addListener((obs, oldBounds, newBounds) -> {
+            double width = newBounds.getWidth();
+            double height = newBounds.getHeight();
+            if (resizingCanvas[0] || width <= 0 || height <= 0
+                    || (Math.abs(canvas.getWidth() - width) < 0.5
+                            && Math.abs(canvas.getHeight() - height) < 0.5)) {
+                return;
+            }
 
+            resizingCanvas[0] = true;
+            try {
+                WritableImage previousCanvas = new WritableImage(
+                        (int) Math.ceil(canvas.getWidth()), (int) Math.ceil(canvas.getHeight()));
+                canvas.snapshot(null, previousCanvas);
+                canvas.setWidth(width);
+                canvas.setHeight(height);
+                gc.setFill(Color.WHITE);
+                gc.fillRect(0, 0, width, height);
+                gc.drawImage(previousCanvas, 0, 0, width, height);
+            } finally {
+                resizingCanvas[0] = false;
+            }
+        });
         HBox saveRow = new HBox(8, save, saveStatus);
         saveRow.setAlignment(Pos.CENTER_LEFT);
         saveRow.setPadding(new Insets(4, 10, 4, 10));
 
         VBox root = new VBox(paletteScroll, saveRow, scroll);
+        root.setMaxSize(Double.MAX_VALUE, Double.MAX_VALUE);
         VBox.setVgrow(scroll, Priority.ALWAYS);
         return root;
     }
