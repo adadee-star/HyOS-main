@@ -5,6 +5,7 @@ import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -15,6 +16,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.chart.*;
 import javafx.scene.control.*;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.image.Image;
@@ -27,6 +29,8 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
+import javafx.scene.web.WebEngine;
+import javafx.scene.web.WebHistory;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import java.time.LocalDateTime;
@@ -34,12 +38,19 @@ import java.time.format.DateTimeFormatter;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.net.URLEncoder;
+import java.util.Collections;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 import java.util.HashMap;
@@ -280,13 +291,6 @@ public class HyOS extends Application {
         addTranslation(en, es, fr, de, "Theme Picker", "Theme Picker", "Selector de temas", "Sélecteur de thème", "Designauswahl");
         addTranslation(en, es, fr, de, "Web Browser", "Web Browser", "Navegador web", "Navigateur web", "Webbrowser");
         addTranslation(en, es, fr, de, "Notepad", "Notepad", "Bloc de notas", "Bloc-notes", "Editor");
-        addTranslation(en, es, fr, de, "CPU Usage: 4%", "CPU Usage: 4%", "Uso de CPU: 4%", "Utilisation CPU : 4 %", "CPU-Auslastung: 4 %");
-        addTranslation(en, es, fr, de, "RAM: 850MB / 16GB", "RAM: 850MB / 16GB", "RAM: 850MB / 16GB", "RAM : 850 Mo / 16 Go", "RAM: 850 MB / 16 GB");
-        addTranslation(en, es, fr, de, "Disk: 120GB / 512GB", "Disk: 120GB / 512GB", "Disco: 120GB / 512GB", "Disque : 120 Go / 512 Go", "Festplatte: 120 GB / 512 GB");
-        addTranslation(en, es, fr, de, "Network: 12Mbps down, 3Mbps up", "Network: 12Mbps down, 3Mbps up",
-                "Red: 12Mbps de descarga, 3Mbps de subida", "Réseau : 12 Mbit/s descendant, 3 Mbit/s montant",
-                "Netzwerk: 12 Mbit/s Download, 3 Mbit/s Upload");
-        addTranslation(en, es, fr, de, "Temperature: 45°C", "Temperature: 45°C", "Temperatura: 45°C", "Température : 45 °C", "Temperatur: 45 °C");
         addTranslation(en, es, fr, de, "Start typing...", "Start typing...", "Empieza a escribir...", "Commencez à écrire...", "Hier schreiben...");
         addTranslation(en, es, fr, de, "Save Button", "💾 Save", "💾 Guardar", "💾 Enregistrer", "💾 Speichern");
         addTranslation(en, es, fr, de, "Saved as ", "Saved as ", "Guardado como ", "Enregistré sous ", "Gespeichert als ");
@@ -321,6 +325,19 @@ public class HyOS extends Application {
         addTranslation(en, es, fr, de, "Board color", "Board color", "Color del tablero", "Couleur du plateau", "Spielfeldfarbe");
         addTranslation(en, es, fr, de, "Snake color", "Snake color", "Color de la serpiente", "Couleur du serpent", "Schlangenfarbe");
         addTranslation(en, es, fr, de, "Back", "Back", "Volver", "Retour", "Zurück");
+        addTranslation(en, es, fr, de, "Forward", "Forward", "Adelante", "Suivant", "Vorwärts");
+        addTranslation(en, es, fr, de, "Refresh", "Refresh", "Actualizar", "Actualiser", "Aktualisieren");
+        addTranslation(en, es, fr, de, "Go", "Go", "Ir", "Aller", "Los");
+        addTranslation(en, es, fr, de, "Enter a URL or search term", "Enter a URL or search term",
+                "Introduce una URL o término de búsqueda", "Saisissez une URL ou un terme de recherche",
+                "URL oder Suchbegriff eingeben");
+        addTranslation(en, es, fr, de, "Loading...", "Loading...", "Cargando...", "Chargement...", "Wird geladen...");
+        addTranslation(en, es, fr, de, "Page loaded", "Page loaded", "Página cargada", "Page chargée", "Seite geladen");
+        addTranslation(en, es, fr, de, "Unable to load page. Check your connection or URL.",
+                "Unable to load page. Check your connection or URL.",
+                "No se pudo cargar la página. Comprueba tu conexión o URL.",
+                "Impossible de charger la page. Vérifiez votre connexion ou l'URL.",
+                "Seite konnte nicht geladen werden. Prüfe Verbindung oder URL.");
 
         result.put(Language.ENGLISH, en);
         result.put(Language.SPANISH, es);
@@ -1267,20 +1284,390 @@ public class HyOS extends Application {
     // ── Stats
     // ─────────────────────────────────────────────────────────────────────
     private Node createStatsApp() {
-        VBox stats = new VBox(10);
-        stats.setPadding(new Insets(20));
-        Label cpu = new Label();
-        setTranslatedText(cpu, "CPU Usage: 4%");
-        Label ram = new Label();
-        setTranslatedText(ram, "RAM: 850MB / 16GB");
-        Label disk = new Label();
-        setTranslatedText(disk, "Disk: 120GB / 512GB");
-        Label network = new Label();
-        setTranslatedText(network, "Network: 12Mbps down, 3Mbps up");
-        Label temperature = new Label();
-        setTranslatedText(temperature, "Temperature: 45°C");
-        stats.getChildren().addAll(cpu, ram, disk, network, temperature);
-        return stats;
+        VBox monitor = new VBox(14);
+        monitor.setPadding(new Insets(18));
+        monitor.setStyle("-fx-background-color: " + currentTheme.bg + ";");
+
+        Label title = new Label("System Monitor");
+        title.setStyle("-fx-text-fill: " + currentTheme.text + "; -fx-font-size: 22; -fx-font-weight: bold;");
+        Label status = new Label("Live · refreshes every second");
+        status.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 12;");
+        VBox heading = new VBox(3, title, status);
+
+        MetricCard cpu = new MetricCard("PROCESSOR");
+        MetricCard memory = new MetricCard("MEMORY");
+        MetricCard disk = new MetricCard("STORAGE");
+        MetricCard network = new MetricCard("NETWORK");
+        GridPane metrics = new GridPane();
+        metrics.setHgap(12);
+        metrics.setVgap(12);
+        metrics.add(cpu.node, 0, 0);
+        metrics.add(memory.node, 1, 0);
+        metrics.add(disk.node, 0, 1);
+        metrics.add(network.node, 1, 1);
+        ColumnConstraints leftColumn = new ColumnConstraints();
+        leftColumn.setPercentWidth(50);
+        leftColumn.setHgrow(Priority.ALWAYS);
+        ColumnConstraints rightColumn = new ColumnConstraints();
+        rightColumn.setPercentWidth(50);
+        rightColumn.setHgrow(Priority.ALWAYS);
+        metrics.getColumnConstraints().addAll(leftColumn, rightColumn);
+
+        LineChart<Number, Number> cpuChart = createMonitorChart("Processor usage");
+        LineChart<Number, Number> memoryChart = createMonitorChart("Memory usage");
+        VBox charts = new VBox(10, cpuChart, memoryChart);
+        charts.setPadding(new Insets(12));
+        charts.setStyle(monitorPanelStyle());
+        cpuChart.setPrefHeight(210);
+        memoryChart.setPrefHeight(210);
+        VBox.setVgrow(cpuChart, Priority.ALWAYS);
+        VBox.setVgrow(memoryChart, Priority.ALWAYS);
+
+        VBox overview = new VBox(14, metrics, charts);
+        overview.setPadding(new Insets(12));
+        ScrollPane overviewScroll = new ScrollPane(overview);
+        overviewScroll.setFitToWidth(true);
+        overviewScroll.setStyle("-fx-background: " + currentTheme.bg + "; -fx-background-color: " + currentTheme.bg + ";");
+
+        GridPane systemInfo = new GridPane();
+        systemInfo.setHgap(22);
+        systemInfo.setVgap(14);
+        systemInfo.setPadding(new Insets(18));
+        systemInfo.setStyle(monitorPanelStyle());
+        Label[] infoValues = new Label[8];
+        String[] infoKeys = {
+                "Operating system", "Processor", "Processor architecture", "Logical processors", "Java runtime",
+                "System load average (1 min)", "Network adapters", "Thermal sensors"
+        };
+        for (int i = 0; i < infoKeys.length; i++) {
+            Label key = new Label(infoKeys[i]);
+            key.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-weight: bold;");
+            infoValues[i] = new Label("Reading…");
+            infoValues[i].setWrapText(true);
+            infoValues[i].setStyle("-fx-text-fill: " + currentTheme.text + ";");
+            systemInfo.add(key, 0, i);
+            systemInfo.add(infoValues[i], 1, i);
+        }
+        ColumnConstraints infoKeyColumn = new ColumnConstraints();
+        infoKeyColumn.setMinWidth(190);
+        systemInfo.getColumnConstraints().addAll(infoKeyColumn, new ColumnConstraints());
+        Label limitation = new Label("Temperature sensors are not exposed by the standard Java runtime.");
+        limitation.setWrapText(true);
+        limitation.setStyle("-fx-text-fill: " + currentTheme.text + "; -fx-opacity: 0.7;");
+        VBox details = new VBox(14, systemInfo, limitation);
+        details.setPadding(new Insets(12));
+        ScrollPane detailsScroll = new ScrollPane(details);
+        detailsScroll.setFitToWidth(true);
+        detailsScroll.setStyle("-fx-background: " + currentTheme.bg + "; -fx-background-color: " + currentTheme.bg + ";");
+
+        Tab overviewTab = new Tab("Overview", overviewScroll);
+        overviewTab.setClosable(false);
+        Tab detailsTab = new Tab("System details", detailsScroll);
+        detailsTab.setClosable(false);
+        TabPane tabs = new TabPane(overviewTab, detailsTab);
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        monitor.getChildren().addAll(heading, tabs);
+
+        XYChart.Series<Number, Number> cpuSeries = new XYChart.Series<>();
+        XYChart.Series<Number, Number> memorySeries = new XYChart.Series<>();
+        long[] chartSampleNumber = { 0 };
+        cpuChart.getData().add(cpuSeries);
+        memoryChart.getData().add(memorySeries);
+        NetworkSnapshot[] previousNetwork = { null };
+        long[] previousSampleNanos = { 0 };
+        String processorModel = readProcessorModel();
+
+        Runnable refresh = () -> {
+            long now = System.nanoTime();
+            NetworkSnapshot currentNetwork = readNetworkCounters();
+            double elapsedSeconds = previousSampleNanos[0] == 0 ? 0
+                    : (now - previousSampleNanos[0]) / 1_000_000_000.0;
+            Double downloadRate = null;
+            Double uploadRate = null;
+            if (currentNetwork != null && previousNetwork[0] != null && elapsedSeconds > 0) {
+                downloadRate = Math.max(0, currentNetwork.receivedBytes - previousNetwork[0].receivedBytes)
+                        / elapsedSeconds;
+                uploadRate = Math.max(0, currentNetwork.sentBytes - previousNetwork[0].sentBytes)
+                        / elapsedSeconds;
+            }
+            if (currentNetwork != null) {
+                previousNetwork[0] = currentNetwork;
+            }
+            previousSampleNanos[0] = now;
+
+            Double cpuUsage = readCpuUsage();
+            long[] memoryUsage = readMemoryUsage();
+            long memoryUsed = memoryUsage[0];
+            long memoryTotal = memoryUsage[1];
+            boolean physicalMemory = memoryUsage[2] == 1;
+            Path home = Path.of(System.getProperty("user.home", "."));
+            long diskTotal = 0;
+            long diskFree = 0;
+            String diskName = "Storage unavailable";
+            try {
+                FileStore store = Files.getFileStore(home);
+                diskTotal = store.getTotalSpace();
+                diskFree = store.getUsableSpace();
+                diskName = store.name().isBlank() ? home.toAbsolutePath().toString() : store.name();
+            } catch (IOException ex) {
+                diskName = "Storage unavailable: " + ex.getMessage();
+            }
+            long diskUsed = Math.max(0, diskTotal - diskFree);
+
+            setMetric(cpu, cpuUsage == null ? "Unavailable" : formatPercent(cpuUsage),
+                    ManagementFactory.getOperatingSystemMXBean().getAvailableProcessors() + " logical processors",
+                    cpuUsage == null ? 0 : cpuUsage / 100);
+            setMetric(memory, memoryTotal <= 0 ? "Unavailable"
+                            : formatBytes(memoryUsed) + " / " + formatBytes(memoryTotal),
+                    (physicalMemory ? "Physical memory" : "Java heap") + " · "
+                            + (memoryTotal <= 0 ? "usage unavailable" : formatPercent((double) memoryUsed / memoryTotal * 100) + " used"),
+                    memoryTotal <= 0 ? 0 : (double) memoryUsed / memoryTotal);
+            setMetric(disk, diskTotal <= 0 ? "Unavailable" : formatBytes(diskUsed) + " / " + formatBytes(diskTotal),
+                    diskName + (diskTotal <= 0 ? "" : " · " + formatBytes(diskFree) + " free"),
+                    diskTotal <= 0 ? 0 : (double) diskUsed / diskTotal);
+            setMetric(network, currentNetwork == null ? "Unavailable"
+                            : downloadRate == null ? "Measuring…" : formatRate(downloadRate) + " ↓",
+                    currentNetwork == null ? "Live network counters unavailable on this platform"
+                            : uploadRate == null ? "Upload: measuring…"
+                            : formatRate(uploadRate) + " ↑ upload · system-wide traffic",
+                    0);
+
+            addChartPoint(cpuSeries, cpuUsage, chartSampleNumber[0]);
+            addChartPoint(memorySeries, memoryTotal <= 0 ? null : (double) memoryUsed / memoryTotal * 100,
+                    chartSampleNumber[0]++);
+
+            double loadAverage = ManagementFactory.getOperatingSystemMXBean().getSystemLoadAverage();
+            infoValues[0].setText(System.getProperty("os.name", "Unknown") + " " + System.getProperty("os.version", ""));
+            infoValues[1].setText(processorModel);
+            infoValues[2].setText(System.getProperty("os.arch", "Unknown"));
+            infoValues[3].setText(Integer.toString(ManagementFactory.getOperatingSystemMXBean().getAvailableProcessors()));
+            infoValues[4].setText(System.getProperty("java.vm.name", "Java") + " " + System.getProperty("java.version", ""));
+            infoValues[5].setText(loadAverage < 0 ? "Unavailable" : String.format(Locale.ROOT, "%.2f", loadAverage));
+            infoValues[6].setText(readNetworkAdapters());
+            infoValues[7].setText("Unavailable through standard Java APIs");
+            status.setText("Live · refreshed " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+                    + (currentNetwork == null ? " · network counters unavailable" : ""));
+        };
+
+        refresh.run();
+        javafx.animation.Timeline refreshTimer = new javafx.animation.Timeline(
+                new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> refresh.run()));
+        refreshTimer.setCycleCount(javafx.animation.Animation.INDEFINITE);
+        monitor.sceneProperty().addListener((observable, oldScene, newScene) -> {
+            if (newScene == null) {
+                refreshTimer.stop();
+            } else {
+                refreshTimer.play();
+            }
+        });
+        return monitor;
+    }
+
+    private final class MetricCard {
+        private final VBox node = new VBox(8);
+        private final Label value = new Label("Reading…");
+        private final Label detail = new Label();
+        private final ProgressBar progress = new ProgressBar(0);
+
+        private MetricCard(String heading) {
+            Label title = new Label(heading);
+            title.setStyle("-fx-text-fill: " + currentTheme.accent + "; -fx-font-size: 11; -fx-font-weight: bold;");
+            value.setStyle("-fx-text-fill: " + currentTheme.text + "; -fx-font-size: 20; -fx-font-weight: bold;");
+            detail.setWrapText(true);
+            detail.setStyle("-fx-text-fill: " + currentTheme.text + "; -fx-opacity: 0.75; -fx-font-size: 11;");
+            progress.setMaxWidth(Double.MAX_VALUE);
+            progress.setStyle("-fx-accent: " + currentTheme.accent + ";");
+            node.setPadding(new Insets(14));
+            node.setMinHeight(116);
+            node.setStyle(monitorPanelStyle());
+            node.getChildren().addAll(title, value, progress, detail);
+        }
+    }
+
+    private record NetworkSnapshot(long receivedBytes, long sentBytes) {}
+
+    private String monitorPanelStyle() {
+        return "-fx-background-color: " + currentTheme.surface + "; -fx-background-radius: 10;"
+                + "-fx-border-color: " + currentTheme.border + "; -fx-border-radius: 10;";
+    }
+
+    private LineChart<Number, Number> createMonitorChart(String title) {
+        NumberAxis xAxis = new NumberAxis();
+        xAxis.setForceZeroInRange(false);
+        xAxis.setTickLabelsVisible(false);
+        xAxis.setTickMarkVisible(false);
+        xAxis.setMinorTickVisible(false);
+        NumberAxis yAxis = new NumberAxis(0, 100, 20);
+        yAxis.setLabel("%");
+        LineChart<Number, Number> chart = new LineChart<>(xAxis, yAxis);
+        chart.setTitle(title);
+        chart.setAnimated(false);
+        chart.setCreateSymbols(false);
+        chart.setLegendVisible(false);
+        chart.setHorizontalGridLinesVisible(true);
+        chart.setVerticalGridLinesVisible(false);
+        chart.setStyle("-fx-text-fill: " + currentTheme.text + ";");
+        return chart;
+    }
+
+    private void setMetric(MetricCard card, String value, String detail, double progress) {
+        card.value.setText(value);
+        card.detail.setText(detail);
+        card.progress.setProgress(Math.max(0, Math.min(1, progress)));
+        card.progress.setVisible(progress > 0);
+        card.progress.setManaged(progress > 0);
+    }
+
+    private void addChartPoint(XYChart.Series<Number, Number> series, Double value, long sampleNumber) {
+        if (value == null || value.isNaN() || value.isInfinite()) {
+            return;
+        }
+        series.getData().add(new XYChart.Data<>(sampleNumber, Math.max(0, Math.min(100, value))));
+        if (series.getData().size() > 60) {
+            series.getData().remove(0);
+        }
+    }
+
+    private Double readCpuUsage() {
+        try {
+            Object bean = ManagementFactory.getOperatingSystemMXBean();
+            Class<?> platformBean = Class.forName("com.sun.management.OperatingSystemMXBean");
+            if (!platformBean.isInstance(bean)) {
+                return null;
+            }
+            Object value = platformBean.getMethod("getCpuLoad").invoke(bean);
+            if (value instanceof Number number && number.doubleValue() >= 0) {
+                return Math.min(100, number.doubleValue() * 100);
+            }
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            return null;
+        }
+        return null;
+    }
+
+    private long[] readMemoryUsage() {
+        try {
+            Object bean = ManagementFactory.getOperatingSystemMXBean();
+            Class<?> platformBean = Class.forName("com.sun.management.OperatingSystemMXBean");
+            if (platformBean.isInstance(bean)) {
+                long total = readLongMetric(platformBean, bean, "getTotalMemorySize", "getTotalPhysicalMemorySize");
+                long free = readLongMetric(platformBean, bean, "getFreeMemorySize", "getFreePhysicalMemorySize");
+                if (total > 0 && free >= 0) {
+                    return new long[] { total - free, total, 1 };
+                }
+            }
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            // Fall back to the JVM heap when physical memory metrics are not exposed.
+        }
+        Runtime runtime = Runtime.getRuntime();
+        long total = runtime.maxMemory();
+        long used = runtime.totalMemory() - runtime.freeMemory();
+        return new long[] { Math.max(0, used), total, 0 };
+    }
+
+    private long readLongMetric(Class<?> beanType, Object bean, String primaryName, String fallbackName)
+            throws ReflectiveOperationException {
+        try {
+            Object value = beanType.getMethod(primaryName).invoke(bean);
+            return value instanceof Number number ? number.longValue() : -1;
+        } catch (NoSuchMethodException ex) {
+            Object value = beanType.getMethod(fallbackName).invoke(bean);
+            return value instanceof Number number ? number.longValue() : -1;
+        }
+    }
+
+    private NetworkSnapshot readNetworkCounters() {
+        Path networkStats = Path.of("/proc/net/dev");
+        if (!Files.isReadable(networkStats)) {
+            return null;
+        }
+        try {
+            long received = 0;
+            long sent = 0;
+            for (String line : Files.readAllLines(networkStats)) {
+                int separator = line.indexOf(':');
+                if (separator < 0) {
+                    continue;
+                }
+                String interfaceName = line.substring(0, separator).trim();
+                if ("lo".equals(interfaceName)) {
+                    continue;
+                }
+                String[] counters = line.substring(separator + 1).trim().split("\\s+");
+                if (counters.length >= 9) {
+                    received += Long.parseLong(counters[0]);
+                    sent += Long.parseLong(counters[8]);
+                }
+            }
+            return new NetworkSnapshot(received, sent);
+        } catch (IOException | NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private String readProcessorModel() {
+        String environmentModel = System.getenv("PROCESSOR_IDENTIFIER");
+        if (environmentModel != null && !environmentModel.isBlank()) {
+            return environmentModel;
+        }
+        Path cpuInfo = Path.of("/proc/cpuinfo");
+        if (Files.isReadable(cpuInfo)) {
+            try {
+                for (String line : Files.readAllLines(cpuInfo)) {
+                    int separator = line.indexOf(':');
+                    if (separator > 0) {
+                        String key = line.substring(0, separator).trim();
+                        if ("model name".equalsIgnoreCase(key) || "hardware".equalsIgnoreCase(key)) {
+                            return line.substring(separator + 1).trim();
+                        }
+                    }
+                }
+            } catch (IOException ex) {
+                return "Unavailable: " + ex.getMessage();
+            }
+        }
+        return "Unavailable on this platform";
+    }
+
+    private String readNetworkAdapters() {
+        try {
+            List<String> adapters = new ArrayList<>();
+            var interfaces = NetworkInterface.getNetworkInterfaces();
+            if (interfaces == null) {
+                return "No network adapters found";
+            }
+            for (NetworkInterface networkInterface : Collections.list(interfaces)) {
+                if (!networkInterface.isLoopback()) {
+                    adapters.add(networkInterface.getDisplayName() + (networkInterface.isUp() ? " (up)" : " (down)"));
+                }
+            }
+            return adapters.isEmpty() ? "No active network adapters found" : String.join(", ", adapters);
+        } catch (SocketException ex) {
+            return "Unavailable: " + ex.getMessage();
+        }
+    }
+
+    private String formatPercent(double percent) {
+        return String.format(Locale.ROOT, "%.1f%%", percent);
+    }
+
+    private String formatBytes(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        String[] units = { "KB", "MB", "GB", "TB", "PB" };
+        double value = bytes;
+        int unit = -1;
+        do {
+            value /= 1024;
+            unit++;
+        } while (value >= 1024 && unit < units.length - 1);
+        return String.format(Locale.ROOT, "%.1f %s", value, units[unit]);
+    }
+
+    private String formatRate(double bytesPerSecond) {
+        return formatBytes((long) bytesPerSecond) + "/s";
     }
 
     // ── Media
@@ -1835,9 +2222,80 @@ public class HyOS extends Application {
     private Node createWebBrowser(String url) {
         VBox v = new VBox();
         WebView w = new WebView();
-        w.getEngine().load(url);
+        WebEngine engine = w.getEngine();
+        WebHistory history = engine.getHistory();
+
+        Button back = new Button("←");
+        back.setTooltip(new Tooltip(tr("Back")));
+        Button forward = new Button("→");
+        forward.setTooltip(new Tooltip(tr("Forward")));
+        Button refresh = new Button("⟳");
+        refresh.setTooltip(new Tooltip(tr("Refresh")));
+        TextField addressBar = new TextField();
+        addressBar.setPromptText(tr("Enter a URL or search term"));
+        addressBar.setText(url);
+        HBox.setHgrow(addressBar, Priority.ALWAYS);
+        Button go = new Button(tr("Go"));
+        Label status = new Label();
+        HBox toolbar = new HBox(6, back, forward, refresh, addressBar, go);
+        toolbar.setAlignment(Pos.CENTER);
+        toolbar.setPadding(new Insets(8));
+
+        Runnable navigate = () -> {
+            String input = addressBar.getText().trim();
+            if (input.isEmpty()) {
+                return;
+            }
+
+            String destination;
+            if (input.matches("(?i)^https?://.*")) {
+                destination = input;
+            } else if (!input.matches(".*\\s+.*")
+                    && (input.contains(".") || input.equalsIgnoreCase("localhost")
+                            || input.startsWith("localhost:") || input.startsWith("localhost/"))) {
+                destination = "https://" + input;
+            } else {
+                destination = "https://www.google.com/search?q="
+                        + URLEncoder.encode(input, StandardCharsets.UTF_8);
+            }
+            engine.load(destination);
+        };
+
+        back.setOnAction(e -> history.go(-1));
+        forward.setOnAction(e -> history.go(1));
+        refresh.setOnAction(e -> engine.reload());
+        go.setOnAction(e -> navigate.run());
+        addressBar.setOnAction(e -> navigate.run());
+
+        Runnable updateHistoryButtons = () -> {
+            int currentIndex = history.getCurrentIndex();
+            back.setDisable(currentIndex <= 0);
+            forward.setDisable(currentIndex < 0 || currentIndex >= history.getEntries().size() - 1);
+        };
+        history.currentIndexProperty().addListener((obs, oldIndex, newIndex) -> updateHistoryButtons.run());
+        history.getEntries().addListener((ListChangeListener<WebHistory.Entry>)
+                change -> updateHistoryButtons.run());
+        engine.locationProperty().addListener((obs, oldLocation, newLocation) -> {
+            if (newLocation != null && !newLocation.isEmpty()) {
+                addressBar.setText(newLocation);
+            }
+        });
+        engine.getLoadWorker().stateProperty().addListener((obs, oldState, newState) -> {
+            switch (newState) {
+                case SCHEDULED, RUNNING -> status.setText(tr("Loading..."));
+                case SUCCEEDED -> status.setText(tr("Page loaded"));
+                case FAILED, CANCELLED -> status.setText(tr("Unable to load page. Check your connection or URL."));
+                default -> {
+                }
+            }
+            updateHistoryButtons.run();
+        });
+
+        navigate.run();
         VBox.setVgrow(w, Priority.ALWAYS);
-        v.getChildren().add(w);
+        VBox.setVgrow(status, Priority.NEVER);
+        status.setPadding(new Insets(0, 8, 6, 8));
+        v.getChildren().addAll(toolbar, w, status);
         return v;
     }
 
