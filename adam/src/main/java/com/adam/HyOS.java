@@ -1226,7 +1226,7 @@ public class HyOS extends Application {
     private Node createAppStore() {
         VBox s = new VBox(15);
         s.setPadding(new Insets(20));
-        s.setStyle("-fx-background-color: #3e78ff;");
+        s.setStyle("-fx-background-color: #000000;");
         Label storeTitle = new Label();
         setTranslatedText(storeTitle, "Software Store");
         storeTitle.setStyle("-fx-text-fill: #000000; -fx-font-size: 12;");
@@ -2179,7 +2179,7 @@ public class HyOS extends Application {
 
         ListView<String> lv = new ListView<>();
         lv.setItems(virtualDisk);
-        lv.setStyle("-fx-control-inner-background: #1e293b; -fx-text-fill: #000000;");
+        lv.setStyle("-fx-control-inner-background: #1e293b; -fx-text-fill: #362222;");
         VBox.setVgrow(lv, Priority.ALWAYS);
 
         // Status bar at bottom
