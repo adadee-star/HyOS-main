@@ -2170,7 +2170,7 @@ public class HyOS extends Application {
     // ── File Manager ─────────────────────────────────────────────────────────────
     private Node createFileManager() {
         VBox container = new VBox();
-        container.setStyle("-fx-background-color: #0f172a;");
+        container.setStyle("-fx-background-color: #0f172b;");
 
         // Toolbar
         Label hint = new Label();
@@ -2179,7 +2179,7 @@ public class HyOS extends Application {
 
         ListView<String> lv = new ListView<>();
         lv.setItems(virtualDisk);
-        lv.setStyle("-fx-control-inner-background: #1e293b; -fx-text-fill: #38bdf8;");
+        lv.setStyle("-fx-control-inner-background: #1e293b; -fx-text-fill: #000000;");
         VBox.setVgrow(lv, Priority.ALWAYS);
 
         // Status bar at bottom
